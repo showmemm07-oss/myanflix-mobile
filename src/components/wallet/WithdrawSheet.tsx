@@ -647,12 +647,11 @@ export function WithdrawSheet({ visible, onClose }: Props) {
           contentStyle={styles.narrow}
           actionStyle={flowActionBar}
           actionPassThrough
-          /* Pinned outside the scroll so the submit is never something you have
-             to scroll to find, and floated above the keyboard by SheetForm so
-             it stays reachable while a field is focused. The error rides with
-             the button rather than sitting at the end of the form: a rejected
-             amount or a failed request has to be readable from wherever the
-             form happens to be scrolled. */
+          /* Pinned to the end of the form by SheetForm: in sight whenever the
+             keyboard is down, and behind it while you type. The error rides
+             with the button rather than sitting in the form: a rejected amount
+             or a failed request has to be readable from wherever the form
+             happens to be scrolled. */
           action={
             <FlowActionBar contentStyle={styles.narrow}>
               {error ? <ErrorNotice message={error} /> : null}

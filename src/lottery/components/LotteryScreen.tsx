@@ -1,32 +1,34 @@
-import { createContext, useMemo, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { createContext, useState, type ReactNode, type Ref } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
+  type ScrollViewProps,
   type StyleProp,
-  type ViewInstance,
   type ViewStyle,
 } from "react-native";
-import { KeyboardLiftScrollView } from "@/components/common/KeyboardLiftScrollView";
-import type { KeyboardLiftBlock } from "@/hooks/useKeyboardLift";
+import { useSharedValue, type SharedValue } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardFormScrollView } from "@/components/common/KeyboardFormScrollView";
 import { LotteryTopBar, type LotteryTopBarProps } from "@/lottery/components/LotteryTopBar";
 import { useLtClearance } from "@/lottery/hooks/useLtClearance";
 import { LT, LT_LAYOUT, LT_SPACE } from "@/lottery/theme/tokens";
 
 /**
  * The buy bar reports its COVER here: how far its top edge stands above the
- * page's keyboard-free bottom edge — above the window's bottom while the
- * keyboard is down, above the keyboard's top (or the shrunken window's
- * bottom) while it rides on the keyboard. The screen keeps that much, plus
- * air, clear under its content and tells the keyboard lift about it, so the
- * ticket's Add row can never end up under the bar. A bar reports 0 as it
- * unmounts; no bar, no report.
+ * page's bottom edge. The screen keeps that much, plus air, clear under its
+ * content. A bar reports 0 as it unmounts; no bar, no report.
  */
 export const BuyBarCoverContext = createContext<(cover: number) => void>(() => {});
+
+/**
+ * How far the page is scrolled into the room the open keyboard added under it
+ * (KeyboardFormScrollView's `endShift`): the buy bar moves up by it, so it
+ * comes up with the end of the page instead of riding on the keyboard.
+ */
+export const PageEndShiftContext = createContext<SharedValue<number> | null>(null);
 
 export interface LotteryScreenProps {
   topBar: LotteryTopBarProps;
@@ -41,12 +43,8 @@ export interface LotteryScreenProps {
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** Extra style for the 560pt content column (e.g. a different top padding). */
   contentStyle?: StyleProp<ViewStyle>;
-  /**
-   * Draw: the block round the typed-on ticket (label, ticket, help line, Quick
-   * pick · Clear, Add), kept whole above the keyboard and the buy bar riding
-   * on it — the keyboard lift's `block`.
-   */
-  keyboardBlock?: RefObject<ViewInstance | null>;
+  /** "on-drag" on a page whose content is a search's results: scrolling them closes the keyboard. */
+  keyboardDismissMode?: ScrollViewProps["keyboardDismissMode"];
 }
 
 /**
@@ -56,15 +54,13 @@ export interface LotteryScreenProps {
  * 16 on top — whose bottom clears the floating dock (or the dock + buy bar)
  * on this device.
  *
- * Typing: taps on buttons go through while the keyboard is up, a drag
- * dismisses it, and the focused field is kept above the keyboard (the app's
- * KeyboardLiftScrollView; iOS also pads with KeyboardAvoidingView, as the app's
- * own screens do). The dock steps aside by itself (LotteryDock).
+ * Typing is the app's own KeyboardFormScrollView: a field you can see stays
+ * where it is, one under the keyboard moves up just enough, and the page
+ * scrolls with the keyboard open. The dock steps aside by itself
+ * (LotteryDock), and the buy bar stays behind the keyboard.
  *
  * With a buy bar the bottom padding is the larger of the board's 212 and the
- * bar's measured cover plus air (BuyBarCoverContext): while the keyboard is
- * up the bar rides on it, and the lift keeps the focused field — on Draw the
- * whole ticket block — above the bar, not only above the keyboard.
+ * bar's measured cover plus air (BuyBarCoverContext).
  */
 export function LotteryScreen({
   topBar,
@@ -75,42 +71,39 @@ export function LotteryScreen({
   scrollRef,
   onScroll,
   contentStyle,
-  keyboardBlock,
+  keyboardDismissMode,
 }: LotteryScreenProps) {
+  const insets = useSafeAreaInsets();
   const clearance = useLtClearance();
   const [barCover, setBarCover] = useState(0);
-  const liftBlock = useMemo<KeyboardLiftBlock | undefined>(
-    () => (keyboardBlock ? { ref: keyboardBlock, clearance: LT_LAYOUT.contentAir } : undefined),
-    [keyboardBlock],
-  );
-  // iOS's KeyboardAvoidingView and Android's resize (or the lift's pad) already
-  // keep the keyboard itself out of the content: only the bar above it is added.
+  const endShift = useSharedValue(0);
   const paddingBottom = withBuyBar ? Math.max(clearance.bar, barCover + LT_LAYOUT.contentAir) : clearance.dock;
+  // Over the keyboard there is no phone bar to stay clear of, and no dock: the
+  // end of the page (or the buy bar) comes to rest right above it.
+  const extraKeyboardSpace = withBuyBar ? -insets.bottom : LT_LAYOUT.contentAir - clearance.dock;
   return (
     <BuyBarCoverContext.Provider value={setBarCover}>
-      <View style={styles.screen}>
-        <LotteryTopBar {...topBar} />
-        <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <KeyboardLiftScrollView
+      <PageEndShiftContext.Provider value={endShift}>
+        <View style={styles.screen}>
+          <LotteryTopBar {...topBar} />
+          <KeyboardFormScrollView
             ref={scrollRef}
             onScroll={onScroll}
-            scrollEventThrottle={16}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            extraKeyboardSpace={extraKeyboardSpace}
+            endShift={withBuyBar ? endShift : undefined}
+            keyboardDismissMode={keyboardDismissMode}
             showsVerticalScrollIndicator={false}
             style={styles.fill}
             contentContainerStyle={{ paddingBottom }}
-            keyboardObstruction={barCover}
-            liftBlock={liftBlock}
           >
             <View style={[styles.column, contentStyle]}>
               {children}
               {footer}
             </View>
-          </KeyboardLiftScrollView>
-        </KeyboardAvoidingView>
-        {overlay}
-      </View>
+          </KeyboardFormScrollView>
+          {overlay}
+        </View>
+      </PageEndShiftContext.Provider>
     </BuyBarCoverContext.Provider>
   );
 }

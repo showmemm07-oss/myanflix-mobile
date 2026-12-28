@@ -8,6 +8,9 @@ import { useLanguage } from "@/localization/LanguageProvider";
 import { tabularNums, theme } from "@/theme";
 import type { BookPage } from "@/types/book";
 
+/** The page-number field then ends above any keyboard, on a small phone too. */
+const MIN_HEIGHT = 520;
+
 interface Props {
   visible: boolean;
   onClose: () => void;
@@ -20,7 +23,9 @@ interface Props {
 /**
  * Jump to page (PageReader.dc.html "jump"): the 56pt number field, First /
  * Last page, the crimson "Go to page" commit pinned at the foot — and the
- * thumbnail grid between them, kept from before Marquee.
+ * thumbnail grid between them, kept from before Marquee. While you type, the
+ * commit stays where it is, behind the keyboard, as in every form; the
+ * keyboard's own ✓ goes to the page too.
  *
  * Lifted out of PageReader, which already owns three list layouts, a zoom
  * model and a chrome timer. The typed number lives here because nothing
@@ -60,7 +65,8 @@ export function JumpToPageSheet({ visible, onClose, pages, currentIndex, onGoToP
       onClose={onClose}
       title={r.jumpToPage}
       showClose
-      snapHeight={Math.round(windowHeight * 0.7)}
+      snapHeight={Math.max(Math.round(windowHeight * 0.7), MIN_HEIGHT)}
+      footerStays
       footer={<Button title={r.jumpToPage} size="lg" fullWidth onPress={submitJump} />}
     >
       <TextInput

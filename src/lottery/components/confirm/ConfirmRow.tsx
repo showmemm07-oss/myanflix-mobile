@@ -1,11 +1,11 @@
 import { memo, useEffect } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
   View,
   useWindowDimensions,
-  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -62,8 +62,6 @@ export interface ConfirmRowProps {
   onFocus: (number: string) => void;
   onBlur: (number: string) => void;
   onRemove: (number: string) => void;
-  /** The row's y inside the list, to bring a focused box above the keyboard. */
-  onPlaced: (number: string, y: number) => void;
   /**
    * Draw's "Your numbers" only: change it (to a non-zero value) to tint the row
    * indigo for a moment — it was just added, or got 1 more. Decoration only:
@@ -103,7 +101,6 @@ export const ConfirmRow = memo(function ConfirmRow({
   onFocus,
   onBlur,
   onRemove,
-  onPlaced,
   flashKey = 0,
 }: ConfirmRowProps) {
   const face = useLtFace();
@@ -112,8 +109,6 @@ export const ConfirmRow = memo(function ConfirmRow({
   const digitSize = narrow ? 17 : LT_TYPE.mono.fontSize;
   // Monospaced: one cell = 1ch at the drawn size + 1.5 (the board's calc(1ch + 1.5px)).
   const cell = digitSize * Math.min(Math.max(fontScale, 1), DIGIT_SCALE_MAX) * MONO_ADVANCE + 1.5;
-
-  const onLayout = (event: LayoutChangeEvent) => onPlaced(number, event.nativeEvent.layout.y);
 
   // A new key restarts the tint (a second Add on the same row); 0 leaves a running fade alone.
   const flash = useSharedValue(0);
@@ -129,7 +124,7 @@ export const ConfirmRow = memo(function ConfirmRow({
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value }));
 
   return (
-    <View style={[styles.row, divided && styles.divided]} onLayout={onLayout}>
+    <View style={[styles.row, divided && styles.divided]}>
       {flashKey ? <Animated.View pointerEvents="none" style={[styles.flash, flashStyle]} /> : null}
       <View style={[styles.grid, narrow && styles.gridNarrow]}>
         {/* The number and its caption: one stop for a screen reader. */}
@@ -190,6 +185,10 @@ export const ConfirmRow = memo(function ConfirmRow({
             editable={!busy}
             keyboardType="number-pad"
             returnKeyType="done"
+            // Android keeps every touch on a centred one-line input for itself, so a finger that landed on this box,
+            // in the middle of the sheet, could not scroll the list. As a multiline of one line it can.
+            multiline={Platform.OS === "android"}
+            submitBehavior="blurAndSubmit"
             maxLength={2}
             selectTextOnFocus
             autoComplete="off"

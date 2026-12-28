@@ -146,13 +146,14 @@ export function FeedbackSheet({ visible, onClose }: Props) {
         </ScrollView>
       ) : (
         <SheetForm
+          // The rest of the 132pt box under its first line, and some air.
+          fieldRoom={104}
           actionStyle={accountActionBar}
-          /* Pinned outside the scroll so the submit is never something you have
-             to scroll to find, and floated above the keyboard by SheetForm so
-             it stays reachable while the message field is focused. The error
-             rides with the button rather than sitting in the form: the
-             rate-limit line has to be readable from wherever the form happens
-             to be scrolled. */
+          /* Pinned to the end of the form by SheetForm: in sight whenever the
+             keyboard is down, and behind it while you type. The error rides
+             with the button rather than sitting in the form: the rate-limit
+             line has to be readable from wherever the form happens to be
+             scrolled. */
           action={
             <>
               {error ? <Notice message={error} /> : null}

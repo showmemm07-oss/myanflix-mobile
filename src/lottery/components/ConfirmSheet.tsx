@@ -6,11 +6,9 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
-  type ScrollViewInstance,
   type ViewInstance,
 } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import { useReducedMotion } from "react-native-reanimated";
 import { useWallet } from "@/hooks/useWallet";
 import { LtButton } from "@/lottery/components/LtButton";
 import { LtEmpty } from "@/lottery/components/LtEmpty";
@@ -84,13 +82,11 @@ const SAY_TYPED_MS = 700;
 /** After Remove / Undo: focus moves first, the polite line follows it. */
 const FOCUS_MS = 120;
 const SAY_AFTER_FOCUS_MS = 450;
-/** Bring a focused box above the keyboard once the sheet has risen. */
-const SCROLL_MS = 320;
 
 type Phase = "ready" | "processing" | "error";
 type PayMethod = "kbz" | "wave";
 /** "typed": a typed value's line (waits for the typing to stop); "say": the line after Remove / Undo (waits for focus). */
-type TimerKey = "undo" | "say" | "typed" | "scroll";
+type TimerKey = "undo" | "say" | "typed";
 
 interface Removed {
   row: ConfirmRowState;
@@ -148,7 +144,6 @@ export function ConfirmSheet({ visible, onClose, draw, heldOf, lines, onQuantity
   const buy = useBuyTickets();
   const queryClient = useQueryClient();
   const openWallet = useOpenWallet();
-  const reduceMotion = useReducedMotion();
   const { width } = useWindowDimensions();
   const narrow = width < 360;
 
@@ -185,9 +180,6 @@ export function ConfirmSheet({ visible, onClose, draw, heldOf, lines, onQuantity
   const nextId = useRef(1);
   const headRef = useRef<ViewInstance>(null);
   const emptyRef = useRef<ViewInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const listY = useRef(0);
-  const rowY = useRef<Record<string, number>>({});
   /**
    * One purchase per opening: the same key on every Try again, so a lost answer never charges twice. The key is
    * also kept across a close while the last answer was lost (the server may have committed it): the next Confirm
@@ -275,7 +267,6 @@ export function ConfirmSheet({ visible, onClose, draw, heldOf, lines, onQuantity
     stop("undo");
     stop("say");
     stop("typed");
-    stop("scroll");
   }, [visible, stop]);
 
   // Unmount: every timer.
@@ -351,14 +342,7 @@ export function ConfirmSheet({ visible, onClose, draw, heldOf, lines, onQuantity
     const digits = text.replace(/\D/g, "").slice(0, 2);
     setQty(number, digits ? clampQty(parseInt(digits, 10), maxOf(number)) : null, "typed");
   };
-  const onFocusRow = (number: string) => {
-    setFocusedRow(number);
-    // Once the sheet has risen onto the keyboard, bring this row into the part of the body still in view.
-    later("scroll", SCROLL_MS, () => {
-      const y = listY.current + (rowY.current[number] ?? 0) - 8;
-      scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: !reduceMotion });
-    });
-  };
+  const onFocusRow = (number: string) => setFocusedRow(number);
   const onBlurRow = (number: string) => {
     setFocusedRow((current) => (current === number ? null : current));
     if (closing.current) return;
@@ -382,9 +366,6 @@ export function ConfirmSheet({ visible, onClose, draw, heldOf, lines, onQuantity
     const sub = Keyboard.addListener("keyboardDidHide", () => fillOnHide.current());
     return () => sub.remove();
   }, [visible]);
-  const onPlaced = useCallback((number: string, y: number) => {
-    rowY.current[number] = y;
-  }, []);
 
   // ---------- Remove + Undo ----------
   const armUndo = (ms: number) => {
@@ -710,7 +691,6 @@ export function ConfirmSheet({ visible, onClose, draw, heldOf, lines, onQuantity
       footerLayout="stack"
       footerOverlay={undoToast}
       keyboardAware
-      scrollRef={scrollRef}
     >
       {failed && has ? <ErrorBanner /> : null}
 
@@ -720,12 +700,7 @@ export function ConfirmSheet({ visible, onClose, draw, heldOf, lines, onQuantity
             <LtText role="kicker">{head}</LtText>
           </View>
 
-          <View
-            style={styles.list}
-            onLayout={(event) => {
-              listY.current = event.nativeEvent.layout.y;
-            }}
-          >
+          <View style={styles.list}>
             {rows.map((row, i) => (
               <ConfirmRow
                 key={row.number}
@@ -741,7 +716,6 @@ export function ConfirmSheet({ visible, onClose, draw, heldOf, lines, onQuantity
                 onFocus={onFocusRow}
                 onBlur={onBlurRow}
                 onRemove={onRemove}
-                onPlaced={onPlaced}
               />
             ))}
           </View>

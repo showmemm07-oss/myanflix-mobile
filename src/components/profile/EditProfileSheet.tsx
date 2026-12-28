@@ -107,7 +107,7 @@ function PhotoPill({
  *
  * A bottom sheet rather than a pushed screen, for the same reason the feedback
  * sheet is one: it is a short form you fill in and dismiss, and the app's
- * tuned form behaviour — a submit pinned above the keyboard, no bounce, no
+ * tuned form behaviour — a submit pinned to the end of the form, no bounce, no
  * jump-to-top on focus — lives in `SheetForm` and only works inside a
  * `BottomSheet`.
  *
@@ -346,9 +346,7 @@ export function EditProfileSheet({ user, visible, onClose }: Props) {
         </ThemedText>
 
         {/* The photo goes first, matching the website's Photo-then-Details
-            order — and because these are buttons rather than fields, keeping
-            them above the only text input means SheetForm's reveal-on-focus
-            never has to fight them. */}
+            order. */}
         <View
           style={styles.avatarWrap}
           accessible

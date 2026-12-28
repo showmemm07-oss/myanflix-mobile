@@ -23,6 +23,7 @@ import {
 } from "@/components/auth/AuthParts";
 import { OtpInput } from "@/components/auth/OtpInput";
 import { OtpMethodPicker } from "@/components/auth/OtpMethodPicker";
+import { FormStep } from "@/components/common/KeyboardFormScrollView";
 import { ThemedText } from "@/components/ui/ThemedText";
 import { theme } from "@/theme";
 
@@ -387,6 +388,7 @@ export function PhoneAuthFlow({ onForgotPassword, initialPhone }: PhoneAuthFlowP
 
   return (
     <View style={[styles.page, { paddingTop: top + theme.spacing.xl }]}>
+      <FormStep step={step} />
       <AuthWordmark />
       <Rise>
         {(step === "method" || step === "otp") && (

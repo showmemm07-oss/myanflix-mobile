@@ -174,6 +174,8 @@ export function LotteryDreamBookScreen({ navigation, route }: LotteryHomeScreenP
         title: { pre: DREAM_COPY.titlePre, big: book },
       }}
       contentStyle={styles.column}
+      // The results follow the typing: scrolling them closes the keyboard, as on every search page.
+      keyboardDismissMode="on-drag"
       footer={
         <View style={styles.footer}>
           <LotteryFooter lines={[{ icon: "info", text: COPY.footerLine }]} />

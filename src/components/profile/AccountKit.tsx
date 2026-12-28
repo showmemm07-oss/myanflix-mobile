@@ -16,7 +16,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ThemedText } from "@/components/ui/ThemedText";
 import { FadeInView } from "@/components/ui/FadeInView";
 import { BusyDots } from "@/components/ui/BusyDots";
-import { useRevealOnFocus } from "@/components/wallet/SheetForm";
 import { theme, withAlpha } from "@/theme";
 
 /**
@@ -305,7 +304,6 @@ interface AccountFieldProps extends TextInputProps {
 /**
  * The boards' text field: 56pt, radius 16, the raised #1C1C23 fill, no
  * border; a 2pt crimson ring while focused and a 2pt red ring while invalid.
- * Brings itself into view above the keyboard through SheetForm.
  */
 export function AccountField({
   invalid,
@@ -320,7 +318,6 @@ export function AccountField({
   ref,
   ...rest
 }: AccountFieldProps) {
-  const reveal = useRevealOnFocus();
   const [revealed, setRevealed] = useState(false);
   const [focused, setFocused] = useState(false);
   const showToggle = !!revealable && !!secureTextEntry;
@@ -343,7 +340,6 @@ export function AccountField({
         secureTextEntry={secureTextEntry && !revealed}
         onFocus={(event) => {
           setFocused(true);
-          reveal();
           onFocus?.(event);
         }}
         onBlur={(event) => {
@@ -370,7 +366,6 @@ export function AccountField({
 
 /** The Feedback board's message box: 132pt, radius 16, raised fill. */
 export function AccountTextArea({ style, onFocus, onBlur, editable = true, ...rest }: TextInputProps) {
-  const reveal = useRevealOnFocus();
   const [focused, setFocused] = useState(false);
   return (
     <TextInput
@@ -383,7 +378,6 @@ export function AccountTextArea({ style, onFocus, onBlur, editable = true, ...re
       editable={editable}
       onFocus={(event) => {
         setFocused(true);
-        reveal();
         onFocus?.(event);
       }}
       onBlur={(event) => {

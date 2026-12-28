@@ -65,11 +65,9 @@ const NO_DRAW_NUMBERS: readonly string[] = [];
  *     whole list plus a complete, buyable number still on the ticket that is
  *     not in the list (1 ticket, named: "3 numbers + 047319 typed · Draw 24"),
  *     so type → Buy still works with no extra tap. While typing, the dock
- *     steps aside and the bar drops into its place (useKeyboardShown); the
- *     number block (label, ticket, help line, tools, Add — `blockRef`, the
- *     shell's `keyboardBlock`) is scrolled whole above the bar when the
- *     ticket takes focus and when the number is complete, so the bar never
- *     covers "Add … to your list" (owner, 23 Oct 2026).
+ *     steps aside and the bar stays behind the keyboard, so it never covers
+ *     "Add … to your list" (owner, 23 Oct 2026); the page itself does not
+ *     move unless the keyboard would hide the number (owner, 28 Dec 2026).
  *
  * Buy opens the Confirm sheet (v3 · compact): one row per list number ("In
  * your list"), then the typed number ("Typed, not in your list"). Each
@@ -121,8 +119,6 @@ export function LotteryDrawScreen({ navigation, route }: LotteryDrawScreenProps<
   const [confirmLines, setConfirmLines] = useState<readonly ConfirmLine[]>(NO_LINES);
   const inputRef = useRef<TextInputInstance>(null);
   const buyRef = useRef<ViewInstance>(null);
-  /** The number block the keyboard lift keeps whole above the buy bar. */
-  const blockRef = useRef<ViewInstance>(null);
   const refocusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -337,7 +333,6 @@ export function LotteryDrawScreen({ navigation, route }: LotteryDrawScreenProps<
         withBuyBar={open}
         // The bar's caption can take two lines: 16 more clear above it (the board's rule).
         contentStyle={open ? styles.barCaptionClear : undefined}
-        keyboardBlock={blockRef}
         footer={footer}
         overlay={
           open ? (
@@ -379,8 +374,7 @@ export function LotteryDrawScreen({ navigation, route }: LotteryDrawScreenProps<
             )
           }
         >
-          {/* One measured block: the lift lands its bottom (the Add row) just above the buy bar. */}
-          <View ref={blockRef}>
+          <View>
             <TicketInput
               draw={draw}
               label={DRAW_COPY.numberLabel}

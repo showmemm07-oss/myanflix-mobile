@@ -1,5 +1,13 @@
 import { memo, useEffect, useState, type Ref } from "react";
-import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, type ViewStyle } from "react-native";
+import {
+  Platform,
+  StyleSheet,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputInstance,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -80,8 +88,8 @@ const E = COMPONENT_COPY.entry;
  *
  * Input mode: ONE real TextInput lies over the strip — it is what a finger, a
  * paste and a screen reader reach — with its own text, caret and selection
- * made transparent so only the drawn cells show. It stays fully opaque on
- * purpose: iOS never hit-tests a view under 1% opacity, so an `opacity: 0`
+ * made transparent so only the drawn cells show. On iOS it stays fully opaque
+ * on purpose: iOS never hit-tests a view under 1% opacity, so an `opacity: 0`
  * input could not be tapped there. Digits only, the first six kept, leading
  * zeros kept (a string); paste "No. 004-821" fills all six.
  *
@@ -242,7 +250,7 @@ export const NumberWindow = memo(function NumberWindow({
               accessibilityValue={{ text: digits ? spaced(digits) : E.emptyValue }}
               accessibilityHint={help ? (help.spoken ?? help.text) : undefined}
               accessibilityState={{ disabled: disabled || loading }}
-              style={styles.input}
+              style={[styles.input, Platform.OS === "android" && styles.inputAndroid]}
             />
           ) : null}
         </Animated.View>
@@ -393,7 +401,15 @@ const styles = StyleSheet.create({
     color: "transparent",
     backgroundColor: "transparent",
     fontSize: 16,
+    // Never seen (the text is transparent), but the page goes by the text's
+    // place to keep it above the keyboard: at the box's foot, the whole box is.
+    textAlignVertical: "bottom",
   },
+  /**
+   * Android ignores the transparent text colour here and prints a second, small number over the cells (as on
+   * TicketInput). Not 0: TalkBack skips a view that is fully see-through.
+   */
+  inputAndroid: { opacity: 0.01 },
   words: { flexDirection: "row", width: "100%", maxWidth: 360, marginTop: 8 },
   word: { flex: 1, textAlign: "center", letterSpacing: 0.48 },
   help: { marginTop: 10, minHeight: 32 },

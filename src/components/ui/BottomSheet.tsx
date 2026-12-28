@@ -25,6 +25,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { FormSettledContext } from "@/components/common/KeyboardFormScrollView";
 import { ThemedText } from "@/components/ui/ThemedText";
 import { useLanguage } from "@/localization/LanguageProvider";
 import { theme } from "@/theme";
@@ -47,6 +48,13 @@ interface Props {
   showClose?: boolean;
   /** Pinned below the scrollable body (e.g. a submit button). */
   footer?: ReactNode;
+  /**
+   * The footer stays at the foot of the sheet, behind the keyboard, like the
+   * button of every form (see `SheetForm`): for a sheet with a text field of
+   * its own. Without it the footer rises over the keyboard, which is right for
+   * a sheet opened on top of one that another screen left up.
+   */
+  footerStays?: boolean;
   /**
    * Whether the scrim and the drag gesture may dismiss the sheet. Defaults to
    * true; pass false while a request is in flight.
@@ -184,9 +192,9 @@ function useKeyboardOverlap(enabled: boolean, windowHeight: number): number {
 /**
  * How much of the sheet's CONTENT BOX is obstructed at its bottom edge, in dp.
  *
- * One number serves both consumers because they are the same measurement: a bar
- * pinned to the body's bottom edge rises by it to land exactly on the keyboard,
- * and a scrolling body reserves it so its last row can still be scrolled clear.
+ * One number serves both consumers because they are the same measurement: the
+ * sheet's `footer` rises by it to land exactly on the keyboard, and a list in
+ * the body reserves it so its last row can still be scrolled clear.
  * It is the keyboard's strip minus the padding the sheet already keeps below
  * its content — without that subtraction a bar lifted by the full strip floats
  * `sheetBottomPadding` above the keyboard, with a dead gap under it.
@@ -198,8 +206,11 @@ function useKeyboardOverlap(enabled: boolean, windowHeight: number): number {
  * themselves — by transform or by padding below the last row, never by layout
  * above it — so the fields stay exactly where they were.
  *
- * Only descendants of a BottomSheet can read it: a sheet that needs the value
- * in its own body has to put that body in a child component (see `SheetForm`).
+ * Forms do not use it: `SheetForm` keeps its button at the end of the form and
+ * scrolls by itself. It is for a sheet whose body is a LIST under a search or
+ * page-number field (the reader's sheets). Only descendants of a BottomSheet
+ * can read it: a sheet that needs the value in its own body has to put that
+ * body in a child component.
  */
 const SheetKeyboardContext = createContext(0);
 
@@ -241,6 +252,7 @@ export function BottomSheet({
   subtitleAccessibilityLabel,
   showClose,
   footer,
+  footerStays = false,
   dismissible = true,
   closeLabel: closeLabelProp,
   header,
@@ -264,12 +276,17 @@ export function BottomSheet({
   const keyboardLift = Math.max(keyboardOverlap - sheetBottomPadding, 0);
   const translateY = useSharedValue(sheetHeight);
   const backdropOpacity = useSharedValue(0);
+  /** The sheet has finished sliding in: a form in it can trust where it is on the screen. */
+  const [arrived, setArrived] = useState(false);
 
   useEffect(() => {
     if (visible) {
-      translateY.value = withTiming(0, { duration: ENTER_DURATION_MS, easing: ENTER_EASING });
+      translateY.value = withTiming(0, { duration: ENTER_DURATION_MS, easing: ENTER_EASING }, (finished) => {
+        if (finished) runOnJS(setArrived)(true);
+      });
       backdropOpacity.value = withTiming(1, { duration: ENTER_DURATION_MS, easing: ENTER_EASING });
     } else {
+      setArrived(false);
       translateY.value = withTiming(sheetHeight, { duration: EXIT_DURATION_MS, easing: Easing.in(Easing.quad) });
       backdropOpacity.value = withTiming(0, { duration: EXIT_DURATION_MS });
     }
@@ -394,7 +411,9 @@ export function BottomSheet({
         </GestureDetector>
 
         <SheetKeyboardContext.Provider value={keyboardLift}>
-          <View style={styles.body}>{children}</View>
+          <View style={styles.body}>
+            <FormSettledContext.Provider value={arrived}>{children}</FormSettledContext.Provider>
+          </View>
           {/* Lifted by a transform, never by layout: a margin here would push
               the body's bottom edge up and reflow the content above it. It
               carries the sheet's own fill so the body scrolls under it.
@@ -403,7 +422,12 @@ export function BottomSheet({
               exactly `keyboardLift` of the body — its height is already out of
               the body's box and would be reserved twice if it were added. */}
           {footer && (
-            <View style={[styles.footer, keyboardLift > 0 && { transform: [{ translateY: -keyboardLift }] }]}>
+            <View
+              style={[
+                styles.footer,
+                !footerStays && keyboardLift > 0 && { transform: [{ translateY: -keyboardLift }] },
+              ]}
+            >
               {footer}
             </View>
           )}

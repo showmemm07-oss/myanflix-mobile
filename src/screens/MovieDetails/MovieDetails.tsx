@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Share, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { Alert, Share, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useAnimatedRef, useReducedMotion } from "react-native-reanimated";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { CompositeScreenProps } from "@react-navigation/native";
@@ -15,8 +15,8 @@ import { ExpandableText } from "@/components/detail/ExpandableText";
 import { CastRail } from "@/components/detail/CastRail";
 import { LandscapeRail, type LandscapeItem } from "@/components/movie/LandscapeRail";
 import { qualityBadgeLabel } from "@/components/movie/mediaItems";
-import { CommentsSection, useCommentTotal } from "@/components/comments/CommentsSection";
-import { KeyboardLiftScrollView } from "@/components/common/KeyboardLiftScrollView";
+import { COMMENT_ROOM, CommentsSection, useCommentTotal } from "@/components/comments/CommentsSection";
+import { KeyboardFormScrollView } from "@/components/common/KeyboardFormScrollView";
 import { useMovie, useMovies } from "@/hooks/useMovies";
 import { DownloadSheet } from "@/downloads/DownloadSheet";
 import { resume } from "@/downloads/downloads";
@@ -207,104 +207,95 @@ export function MovieDetailsScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.container}>
-      {/* The comment composer at the foot of this page is the only text input
-          on a detail screen — on iOS nothing lifts it clear of the keyboard
-          without this. Android resizes the window itself (adjustResize in the
-          manifest), so it takes no behavior, same as AuthScreenShell. */}
       <GlassTarget targetRef={glass.blurTarget}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <KeyboardLiftScrollView
-            ref={scrollRef}
-            // Every frame: the glass bar follows this scroll (GlassScrollFeed).
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scroll}
-            // Without this the first tap on "Post" only dismisses the keyboard.
-            keyboardShouldPersistTaps="handled"
-          >
-            <TitleHero
-              title={movie.title}
-              revealCopy={!!openingArtwork}
-              artUrl={movie.posterUrl ?? movie.coverUrl}
-              accessType={movieAccessType(movie)}
-              tags={tags}
-              action={
-                canWatch
-                  ? {
-                      kind: "play",
-                      label: t.movie.playAction,
-                      onPress: handleWatch,
-                      accessibilityLabel: `${movie.title}, ${t.movie.watchButton}`,
-                    }
-                  : {
-                      kind: "locked",
-                      label: t.series.subscribeToWatch,
-                      onPress: handleSubscribe,
-                      accessibilityLabel: t.movie.subscriptionLocked,
-                    }
-              }
-              leading={{
-                icon: isFavorite ? "heart" : "heart-outline",
-                iconColor: isFavorite ? theme.colors.primary : undefined,
-                label: t.movie.favoritesAction,
-                accessibilityLabel: isFavorite ? t.movie.removeFromFavorites : t.movie.addToFavorites,
-                selected: isFavorite,
-                onPress: () => toggleWatchlist.mutate(movieId),
-              }}
-              trailing={
-                showDownloadButtons
-                  ? { icon: download.icon, iconColor: download.color, label: download.label, onPress: handleDownload }
-                  : null
-              }
-            />
+        <KeyboardFormScrollView
+          ref={scrollRef}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+          fieldRoom={COMMENT_ROOM}
+        >
+          <TitleHero
+            title={movie.title}
+            revealCopy={!!openingArtwork}
+            artUrl={movie.posterUrl ?? movie.coverUrl}
+            accessType={movieAccessType(movie)}
+            tags={tags}
+            action={
+              canWatch
+                ? {
+                    kind: "play",
+                    label: t.movie.playAction,
+                    onPress: handleWatch,
+                    accessibilityLabel: `${movie.title}, ${t.movie.watchButton}`,
+                  }
+                : {
+                    kind: "locked",
+                    label: t.series.subscribeToWatch,
+                    onPress: handleSubscribe,
+                    accessibilityLabel: t.movie.subscriptionLocked,
+                  }
+            }
+            leading={{
+              icon: isFavorite ? "heart" : "heart-outline",
+              iconColor: isFavorite ? theme.colors.primary : undefined,
+              label: t.movie.favoritesAction,
+              accessibilityLabel: isFavorite ? t.movie.removeFromFavorites : t.movie.addToFavorites,
+              selected: isFavorite,
+              onPress: () => toggleWatchlist.mutate(movieId),
+            }}
+            trailing={
+              showDownloadButtons
+                ? { icon: download.icon, iconColor: download.color, label: download.label, onPress: handleDownload }
+                : null
+            }
+          />
 
-            <FadeInView style={[styles.panel, { paddingBottom: dockClearance }]}>
-              {facts.length > 0 && (
-                <View style={styles.block}>
-                  <FactTiles items={facts} />
-                </View>
-              )}
+          <FadeInView style={[styles.panel, { paddingBottom: dockClearance }]}>
+            {facts.length > 0 && (
+              <View style={styles.block}>
+                <FactTiles items={facts} />
+              </View>
+            )}
 
-              {story ? (
-                <View style={styles.block}>
-                  <ThemedText variant="section" accessibilityRole="header">
-                    {t.movie.story}
-                  </ThemedText>
-                  <ExpandableText
-                    text={story}
-                    moreLabel={t.common.showMore}
-                    lessLabel={t.common.showLess}
-                    style={styles.story}
-                  />
-                </View>
-              ) : null}
+            {story ? (
+              <View style={styles.block}>
+                <ThemedText variant="section" accessibilityRole="header">
+                  {t.movie.story}
+                </ThemedText>
+                <ExpandableText
+                  text={story}
+                  moreLabel={t.common.showMore}
+                  lessLabel={t.common.showLess}
+                  style={styles.story}
+                />
+              </View>
+            ) : null}
 
-              {/* Nothing at all when the catalogue carries no cast. */}
-              {!!movie.actors?.length && (
-                <CastRail title={t.movie.cast} actors={movie.actors} onPress={goToActorDetails} />
-              )}
+            {/* Nothing at all when the catalogue carries no cast. */}
+            {!!movie.actors?.length && (
+              <CastRail title={t.movie.cast} actors={movie.actors} onPress={goToActorDetails} />
+            )}
 
-              {rows.length > 0 && (
-                <View style={styles.block}>
-                  <DetailCard rows={rows} />
-                </View>
-              )}
+            {rows.length > 0 && (
+              <View style={styles.block}>
+                <DetailCard rows={rows} />
+              </View>
+            )}
 
-              {alsoLike.length > 0 && (
-                <LandscapeRail title={t.movie.alsoLike} items={alsoLike} cardWidth={ALSO_LIKE_WIDTH} />
-              )}
+            {alsoLike.length > 0 && (
+              <LandscapeRail title={t.movie.alsoLike} items={alsoLike} cardWidth={ALSO_LIKE_WIDTH} />
+            )}
 
-              {commentsOpen ? (
-                <CommentsSection movieId={movieId} />
-              ) : (
-                <View style={styles.block}>
-                  <OpenRow label={commentsLabel} onPress={() => setCommentsOpen(true)} />
-                </View>
-              )}
-            </FadeInView>
-          </KeyboardLiftScrollView>
-          <GlassScrollFeed scrollRef={scrollRef} scrollY={glass.scrollY} />
-        </KeyboardAvoidingView>
+            {commentsOpen ? (
+              <CommentsSection movieId={movieId} />
+            ) : (
+              <View style={styles.block}>
+                <OpenRow label={commentsLabel} onPress={() => setCommentsOpen(true)} />
+              </View>
+            )}
+          </FadeInView>
+        </KeyboardFormScrollView>
+        <GlassScrollFeed scrollRef={scrollRef} scrollY={glass.scrollY} />
       </GlassTarget>
 
       {openingArtwork && <MovieArtworkOpening key={movieId} origin={openingArtwork} />}
@@ -333,7 +324,6 @@ export function MovieDetailsScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  flex: { flex: 1 },
   center: {
     flex: 1,
     backgroundColor: theme.colors.background,

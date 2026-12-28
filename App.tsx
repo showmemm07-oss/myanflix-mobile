@@ -5,6 +5,7 @@ import * as SplashScreen from "expo-splash-screen";
 import * as SystemUI from "expo-system-ui";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { NavigationContainer, DarkTheme } from "@react-navigation/native";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
@@ -183,17 +184,20 @@ export default function App() {
       {isReady ? (
         <GestureHandlerRootView style={{ flex: 1 }}>
           <SafeAreaProvider>
-            <QueryClientProvider client={queryClient}>
-              {/* Inside the providers, outside the navigator: the fallback still
-                  gets the language store, the query client and the safe-area
-                  insets, and a render throw anywhere in the app costs the screen
-                  instead of the whole root. */}
-              <AppErrorBoundary>
-                <NavigationContainer theme={navigationTheme}>
-                  <RootNavigator />
-                </NavigationContainer>
-              </AppErrorBoundary>
-            </QueryClientProvider>
+            {/* Follows the keyboard for every form (KeyboardFormScrollView). */}
+            <KeyboardProvider>
+              <QueryClientProvider client={queryClient}>
+                {/* Inside the providers, outside the navigator: the fallback still
+                    gets the language store, the query client and the safe-area
+                    insets, and a render throw anywhere in the app costs the screen
+                    instead of the whole root. */}
+                <AppErrorBoundary>
+                  <NavigationContainer theme={navigationTheme}>
+                    <RootNavigator />
+                  </NavigationContainer>
+                </AppErrorBoundary>
+              </QueryClientProvider>
+            </KeyboardProvider>
           </SafeAreaProvider>
         </GestureHandlerRootView>
       ) : null}

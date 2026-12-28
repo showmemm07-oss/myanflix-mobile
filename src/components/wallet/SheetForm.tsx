@@ -1,29 +1,16 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   type ScrollViewInstance,
   type StyleProp,
   type TextInputInstance,
   type TextInputProps,
   type TextStyle,
-  type ViewInstance,
   type ViewStyle,
 } from "react-native";
 // Deep import, not the "@expo/vector-icons" root: that barrel statically
@@ -36,9 +23,10 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardFormScrollView } from "@/components/common/KeyboardFormScrollView";
 import { ThemedText } from "@/components/ui/ThemedText";
 import { PressScale } from "@/components/wallet/PressScale";
-import { useSheetKeyboardLift } from "@/components/ui/BottomSheet";
 import { formatKyat, formatKyatNumber } from "@/utils/currency";
 import { tabularNums, theme, withAlpha } from "@/theme";
 
@@ -55,32 +43,13 @@ import { tabularNums, theme, withAlpha } from "@/theme";
  * reuse, rather than growing a second, slightly different set of form parts.
  *
  * `SheetForm` is the one exception to "purely presentational": it owns the
- * keyboard behaviour of every sheet form, which is a layout job no single field
- * can do for itself.
+ * scrolling and the place of the button of every sheet form, which is a layout
+ * job no single field can do for itself.
  */
-
-/**
- * "Bring the field I just focused into view" — supplied by `SheetForm`, called
- * by the fields below. Context rather than a prop so a field nested anywhere in
- * the form picks it up; the default no-op keeps a field usable outside a sheet.
- */
-/** Air left between a revealed field and whatever was covering it. */
-const REVEAL_GAP = 8;
-
-const RevealContext = createContext<() => void>(() => {});
-
-/**
- * For a sheet that renders its own TextInput instead of one of the fields here:
- * hand the result to `onFocus`. It only answers inside a `SheetForm`, so the
- * field has to live in a component below it, not in the sheet that renders it.
- */
-export function useRevealOnFocus() {
-  return useContext(RevealContext);
-}
 
 interface SheetFormProps {
   children: ReactNode;
-  /** The pinned submit (and its error line). Floats above the keyboard. */
+  /** The submit (and its error line), pinned to the end of the form. */
   action?: ReactNode;
   /** Layout for the field column — the bottom padding is owned here. */
   contentStyle?: StyleProp<ViewStyle>;
@@ -97,147 +66,78 @@ interface SheetFormProps {
    * untouchable.
    */
   actionPassThrough?: boolean;
+  /**
+   * What must stay clear between the typed line and the keyboard, for a form
+   * whose field is a tall box (feedback, a reader's note): the rest of the box
+   * is then seen too. The default is right for every one-line field.
+   */
+  fieldRoom?: number;
 }
 
 /**
- * The scrolling body of every sheet form.
+ * The scrolling body of every sheet form, with its button at the end.
  *
- * The sheet has a fixed height and an anchored bottom, so NOTHING here may
- * change the scroll view's frame when the keyboard opens — that is what used to
- * shove every field up the screen. So: the action bar is absolutely positioned
- * over the bottom of the body and merely translated up by the keyboard overlap
- * (a transform costs no layout), the scroll content gains bottom padding for
- * the bar plus the keyboard so nothing is stranded under either, and the
- * focused field is scrolled into view by hand — inside a Modal neither platform
- * does that for us, and the sheet is not going to move to make the point.
+ * The sheet itself never moves or resizes for the keyboard. A field you can
+ * see stays where it is, one under the keyboard is moved up by just enough
+ * (KeyboardFormScrollView), and the action bar stays at the end of the form:
+ * pinned to the bottom of the sheet, so the keyboard simply covers it while
+ * you type. Close the keyboard and it is there; or scroll down with the
+ * keyboard open, and it comes up with the end of the form. It is moved by a
+ * transform (`endShift`), which costs no layout, and the content keeps its
+ * height free so nothing is stranded under it.
  */
-export function SheetForm({ children, action, contentStyle, actionStyle, actionPassThrough }: SheetFormProps) {
-  const keyboardLift = useSheetKeyboardLift();
+export function SheetForm({
+  children,
+  action,
+  contentStyle,
+  actionStyle,
+  actionPassThrough,
+  fieldRoom,
+}: SheetFormProps) {
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const contentRef = useRef<ViewInstance>(null);
-  const scrollY = useRef(0);
-  const viewport = useRef(0);
+  const { bottom } = useSafeAreaInsets();
   const [actionHeight, setActionHeight] = useState(0);
+  const endShift = useSharedValue(0);
+  const atTheEnd = useAnimatedStyle(() => ({ transform: [{ translateY: -endShift.value }] }));
 
-  /**
-   * The strip along the bottom of the scroll view that is covered right now.
-   *
-   * The action bar is absolutely positioned at the scroll view's own bottom
-   * edge and rises by `keyboardLift`, so it covers its height plus that lift.
-   * A sheet with no `action` puts its button in BottomSheet's `footer` slot
-   * instead (the search filters): that footer starts BELOW the scroll view, so
-   * lifting it covers exactly `keyboardLift` of it — `actionHeight` is 0 and
-   * the same expression is already right. Adding the footer's height on top of
-   * that reserved it twice and left ~60dp of dead space under the last filter.
-   */
-  const covered = actionHeight + keyboardLift;
-
-  /**
-   * Read through a ref rather than closed over, so `reveal` keeps one identity
-   * for the life of the form: the effect below must fire when the KEYBOARD
-   * moves and at no other time. With `covered` as a dependency, an action bar
-   * that grew (an error line appearing under a failed submit) re-ran it and
-   * scrolled the form out from under the reader mid-typing.
-   */
-  const coveredRef = useRef(covered);
+  // An error line came or went in a bar you had scrolled to: stay at the end,
+  // so the button is not pushed back under the keyboard.
   useEffect(() => {
-    coveredRef.current = covered;
-  }, [covered]);
-
-  const reveal = useCallback(() => {
-    const field = TextInput.State.currentlyFocusedInput();
-    const content = contentRef.current;
-    if (!field || !content) return;
-    // Measured against the content wrapper, so `y` is in content space and the
-    // current scroll offset is what turns it into a position on screen.
-    field.measureLayout(
-      content,
-      (_x, y, _width, height) => {
-        const top = y - scrollY.current;
-        const bottom = y + height - scrollY.current;
-        const limit = viewport.current - coveredRef.current;
-        let delta = 0;
-        if (bottom > limit) delta = bottom - limit;
-        else if (top < 0) delta = top;
-        // A field taller than the gap left over would otherwise have its own
-        // label scrolled off the top — never move more than it takes to get
-        // the field's top to the top.
-        if (delta > top) delta = top;
-        // A few points of air so the field does not sit flush against the bar.
-        if (delta > 0) delta += REVEAL_GAP;
-        // The smallest move that clears them, never a centring jump.
-        if (Math.abs(delta) < 1) return;
-        scrollRef.current?.scrollTo({ y: Math.max(scrollY.current + delta, 0), animated: true });
-      },
-      () => {},
-    );
-  }, []);
-
-  /**
-   * The keyboard arrives after the focus event that summoned it, and can resize
-   * under a field that is already focused (emoji panel, keyboard swap). This is
-   * the only thing that may trigger a scroll while a field is focused, and it
-   * runs at most once per keyboard transition — the sheet's source emits one
-   * settled height per open/close, not one per animation frame, so one tap buys
-   * one scroll animation. Anything that reports per-frame belongs behind a
-   * settle check, or the reader watches the form stutter through 30 of them.
-   */
-  useEffect(() => {
-    if (keyboardLift > 0) reveal();
-  }, [keyboardLift, reveal]);
-
-  /**
-   * What a field calls when it gains focus. With no keyboard up yet there is
-   * nothing to clear it of: the keyboard is on its way, and the effect above
-   * reveals once it has arrived and the real overlap is known. Revealing here
-   * too would scroll by the wrong amount first and the viewer would watch two
-   * animations for one tap — which is the jumpiness this whole component
-   * exists to remove. Moving BETWEEN fields with the keyboard already up is
-   * the case this does handle, and there the overlap is already correct.
-   */
-  const revealOnFocus = useCallback(() => {
-    if (keyboardLift <= 0) return;
-    reveal();
-  }, [keyboardLift, reveal]);
+    if (endShift.value <= 0) return;
+    const frame = requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [actionHeight, endShift]);
 
   return (
     <View style={styles.formRoot}>
-      <ScrollView
+      <KeyboardFormScrollView
         ref={scrollRef}
         style={styles.formScroll}
+        contentContainerStyle={styles.formContent}
+        fieldRoom={fieldRoom}
+        // The sheet ends above the phone's bottom bar, so the keyboard covers
+        // that much less of the form. Without this, scrolling to the end leaves
+        // an empty strip over the keyboard; `md` of it stays, as air.
+        extraKeyboardSpace={Math.min(0, theme.spacing.md - bottom)}
+        endShift={endShift}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        // Dragging the fields is how you ask for more room, so it also puts the
-        // keyboard away.
-        keyboardDismissMode="on-drag"
         // A form is a fixed set of fields, not a browsing surface — the
         // rubber-band makes the sheet feel loose and drags the pinned action
         // away from the finger reaching for it.
         bounces={false}
         overScrollMode="never"
-        scrollEventThrottle={16}
-        onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
-          scrollY.current = event.nativeEvent.contentOffset.y;
-        }}
-        onLayout={(event: LayoutChangeEvent) => {
-          viewport.current = event.nativeEvent.layout.height;
-        }}
       >
-        <RevealContext.Provider value={revealOnFocus}>
-          <View ref={contentRef} style={[contentStyle, { paddingBottom: covered + theme.spacing.lg }]}>
-            {children}
-          </View>
-        </RevealContext.Provider>
-      </ScrollView>
+        <View style={[contentStyle, { paddingBottom: actionHeight + theme.spacing.lg }]}>{children}</View>
+      </KeyboardFormScrollView>
 
       {action ? (
-        <View
-          style={[styles.actionBar, actionStyle, keyboardLift > 0 && { transform: [{ translateY: -keyboardLift }] }]}
+        <Animated.View
+          style={[styles.actionBar, actionStyle, atTheEnd]}
           pointerEvents={actionPassThrough ? "box-none" : "auto"}
           onLayout={(event: LayoutChangeEvent) => setActionHeight(event.nativeEvent.layout.height)}
         >
           {action}
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -251,8 +151,7 @@ interface FieldProps extends TextInputProps {
   /**
    * Adds the eye toggle to a `secureTextEntry` field. Same prop name as
    * `auth/AuthField` on purpose, so the app keeps ONE spelling for "let me see
-   * what I typed"; a password field in a sheet gets this rather than AuthField
-   * because only the fields here call `useRevealOnFocus`.
+   * what I typed".
    */
   revealable?: boolean;
   /** Spoken label for that toggle while the value is hidden ("Show password"). */
@@ -290,11 +189,9 @@ export function SheetInput({
   secureTextEntry,
   editable = true,
   style,
-  onFocus,
   ref,
   ...rest
 }: FieldProps) {
-  const reveal = useRevealOnFocus();
   const [revealed, setRevealed] = useState(false);
   const showToggle = !!revealable && !!secureTextEntry;
 
@@ -313,10 +210,6 @@ export function SheetInput({
         {...rest}
         editable={editable}
         secureTextEntry={secureTextEntry && !revealed}
-        onFocus={(event) => {
-          reveal();
-          onFocus?.(event);
-        }}
         style={[styles.input, numeric && styles.inputNumeric, style]}
       />
       {showToggle ? (
@@ -342,11 +235,10 @@ export function SheetInput({
 }
 
 /**
- * The multi-line field — feedback messages, reader notes. Same flat raised
- * fill as `SheetInput` in a taller box, and the same bring-into-view on focus.
+ * The multi-line field — reader notes. Same flat raised fill as `SheetInput`
+ * in a taller box.
  */
-export function SheetTextArea({ style, onFocus, ...rest }: TextInputProps) {
-  const reveal = useRevealOnFocus();
+export function SheetTextArea({ style, ...rest }: TextInputProps) {
   return (
     <TextInput
       placeholderTextColor={theme.colors.textFaint}
@@ -354,10 +246,6 @@ export function SheetTextArea({ style, onFocus, ...rest }: TextInputProps) {
       // Android centres multiline text vertically without this.
       textAlignVertical="top"
       {...rest}
-      onFocus={(event) => {
-        reveal();
-        onFocus?.(event);
-      }}
       style={[styles.textArea, style]}
     />
   );
@@ -409,7 +297,6 @@ export function AmountField({
   accessibilityLabel,
   invalid,
 }: AmountFieldProps) {
-  const reveal = useRevealOnFocus();
   const { fontScale } = useWindowDimensions();
   const [rowWidth, setRowWidth] = useState(0);
   // Past 15 digits a Number can no longer hold the value exactly, so the raw
@@ -440,7 +327,6 @@ export function AmountField({
           placeholder={placeholder}
           placeholderTextColor={theme.colors.textFaint}
           accessibilityLabel={accessibilityLabel}
-          onFocus={reveal}
           // The size is computed above from the OS text size (capped), so the
           // platform must not scale it a second time.
           allowFontScaling={false}
@@ -598,11 +484,13 @@ export function SheetSuccess({ title, body, haloSize = 88 }: { title: string; bo
 const styles = StyleSheet.create({
   formRoot: { flex: 1 },
   formScroll: { flex: 1 },
+  /** A short form still reaches the bar, so the bar's place is always the content's end. */
+  formContent: { flexGrow: 1 },
   /**
-   * Out of the column flow on purpose — in it, the keyboard inset would shrink
-   * the scroll view above. The hairline is what tells you the fields keep
-   * scrolling underneath, and the fill is the sheet's own (#121217), so they
-   * do it out of sight instead of showing through.
+   * Over the end of the content rather than in it, so a long form's button is
+   * always in sight while nothing is being typed. The hairline is what tells
+   * you the fields keep scrolling underneath, and the fill is the sheet's own
+   * (#121217), so they do it out of sight instead of showing through.
    */
   actionBar: {
     position: "absolute",

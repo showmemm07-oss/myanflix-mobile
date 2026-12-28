@@ -20,6 +20,9 @@ import { theme, withAlpha } from "@/theme";
 
 const COLOR_ORDER: HighlightColor[] = ["yellow", "green", "blue", "pink"];
 
+/** Tall enough that the whole note box is still seen between the title and an open keyboard, and that "Save note" fits. */
+const SHEET_HEIGHT = 548;
+
 interface Props {
   visible: boolean;
   onClose: () => void;
@@ -135,11 +138,11 @@ export function BlockActionsSheet({ visible, onClose, editionId, chapterId, bloc
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={r.paragraph} showClose snapHeight={480}>
+    <BottomSheet visible={visible} onClose={onClose} title={r.paragraph} showClose snapHeight={SHEET_HEIGHT}>
       {/* No pinned action: the buttons here are alternatives, not one submit,
-          so they stay in the scroll flow. SheetForm still keeps the note field
-          clear of the keyboard — a Modal never resizes for one. */}
-      <SheetForm contentStyle={styles.body}>
+          so they stay in the scroll flow. `fieldRoom`: the rest of the 88pt
+          note box under its first line, and some air. */}
+      <SheetForm contentStyle={styles.body} fieldRoom={60}>
         {/* The paragraph, quoted against a rail in its highlight colour. */}
         <View
           style={[

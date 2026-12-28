@@ -15,7 +15,6 @@ import { useComments, useLoadMoreReplies, usePostComment } from "@/hooks/useComm
 import { useLanguage } from "@/localization/LanguageProvider";
 import { displayNameOf, formatRelativeTime } from "@/utils/format";
 import { ApiError } from "@/utils/errors";
-import { useScrollIntoView } from "@/hooks/useKeyboardLift";
 import { theme } from "@/theme";
 import { COMMENT_MAX_LENGTH, type Comment, type CommentTarget } from "@/types/comment";
 
@@ -166,6 +165,8 @@ export function CommentsSection(target: CommentTarget) {
           {comments.map((comment) => {
             const repliesOpen = !!openReplies[comment.id];
             const replies = visibleReplies(comment, extraReplies[comment.id]);
+            // The first reply is yours to see at once, not only after the refetch counts it.
+            const replyCount = Math.max(comment.replyCount, replies.length);
             const remaining = Math.max(0, comment.replyCount - replies.length);
             const loadingMore = loadMore.isPending && loadMore.variables?.commentId === comment.id;
             return (
@@ -186,7 +187,7 @@ export function CommentsSection(target: CommentTarget) {
                   />
                 )}
 
-                {comment.replyCount > 0 && (
+                {replyCount > 0 && (
                   <View style={styles.repliesBlock}>
                     <Pressable
                       onPress={() => setOpenReplies((prev) => ({ ...prev, [comment.id]: !prev[comment.id] }))}
@@ -197,7 +198,7 @@ export function CommentsSection(target: CommentTarget) {
                       accessibilityLabel={repliesOpen ? t.comments.hideReplies : t.comments.showReplies}
                     >
                       <ThemedText variant="caption" weight="bold" style={styles.repliesToggleText}>
-                        {countLabel(comment.replyCount, t.comments.replyCountOne, t.comments.replyCount)}
+                        {countLabel(replyCount, t.comments.replyCountOne, t.comments.replyCount)}
                       </ThemedText>
                       <Ionicons
                         name={repliesOpen ? "chevron-up" : "chevron-down"}
@@ -542,6 +543,15 @@ function CommentEditor({
   );
 }
 
+/**
+ * The `fieldRoom` of every page with comments (KeyboardFormScrollView): the
+ * rest of the box under its first line (49pt), Cancel and Post under it, and
+ * some air. The writing box and its two buttons are one small thing, so the
+ * page moves up far enough to show all of it — and not at all when it is
+ * already in sight.
+ */
+export const COMMENT_ROOM = 124;
+
 /** The one multiline field both composers use. */
 function CommentInput({
   value,
@@ -556,11 +566,6 @@ function CommentInput({
   accessibilityLabel: string;
   minHeight?: number;
 }) {
-  // The composer opens under an ALREADY visible keyboard when a reply is
-  // started mid-typing; that focus change fires no keyboard event, so the
-  // field asks the screen for itself — a beat later, once the box has laid
-  // out. The first open is covered by keyboardDidShow in useKeyboardLift.
-  const scrollIntoView = useScrollIntoView();
   return (
     <TextInput
       value={value}
@@ -570,7 +575,6 @@ function CommentInput({
       accessibilityLabel={accessibilityLabel}
       multiline
       autoFocus
-      onFocus={() => setTimeout(scrollIntoView, 80)}
       // The server rejects anything longer; stopping at the bound is kinder
       // than letting someone write past it and lose the overflow to a 400.
       maxLength={COMMENT_MAX_LENGTH}

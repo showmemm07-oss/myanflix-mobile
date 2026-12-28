@@ -150,9 +150,12 @@ const styles = StyleSheet.create({
   input: {
     ...StyleSheet.absoluteFill,
     height: CELL_HEIGHT,
+    padding: 0,
     color: "transparent",
     backgroundColor: "transparent",
     fontSize: 1,
-    textAlign: "center",
+    // Never seen (the text is transparent), but the page goes by the text's
+    // place to keep it above the keyboard: at the box's foot, the whole box is.
+    textAlignVertical: "bottom",
   },
 });

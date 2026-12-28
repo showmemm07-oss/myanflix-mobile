@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 // Deep import, not the "@expo/vector-icons" root: that barrel statically
@@ -6,7 +6,6 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AUTH_EASING, AuthLabel } from "@/components/auth/AuthParts";
 import { theme, tabularNums, withAlpha } from "@/theme";
-import { useScrollIntoView } from "@/hooks/useKeyboardLift";
 import { useLanguage } from "@/localization/LanguageProvider";
 
 const RESTING_BORDER = withAlpha(theme.colors.text, 0);
@@ -47,8 +46,6 @@ export function AuthField({
   const [revealed, setRevealed] = useState(false);
   const { t } = useLanguage();
   const reduceMotion = useReducedMotion();
-  const scrollIntoView = useScrollIntoView();
-  const focusScroll = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const showToggle = !!revealable && !!secureTextEntry;
   const glass = appearance === "glass";
   const edge = glass
@@ -58,8 +55,6 @@ export function AuthField({
   const fill = glass && !focused ? GLASS_FILL : theme.colors.surfaceElevated;
   const borderColor = useSharedValue(ring);
   const backgroundColor = useSharedValue(fill);
-
-  useEffect(() => () => clearTimeout(focusScroll.current), []);
 
   useEffect(() => {
     const timing = { duration: 150, easing: AUTH_EASING };
@@ -98,14 +93,8 @@ export function AuthField({
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);
-            // Focus moving between fields under an ALREADY open keyboard
-            // fires no keyboard event, so the field asks for itself. A beat
-            // later, so the focus ring and any step layout have settled.
-            clearTimeout(focusScroll.current);
-            focusScroll.current = setTimeout(scrollIntoView, 80);
           }}
           onBlur={(event) => {
-            clearTimeout(focusScroll.current);
             setFocused(false);
             onBlur?.(event);
           }}

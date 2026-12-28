@@ -36,12 +36,10 @@ interface Props {
  */
 export function PageThumbGrid({ pages, currentIndex, onSelect }: Props) {
   /**
-   * The jump sheet pins its "Go to page" button in the sheet's footer, which
-   * rises by this much to clear the keyboard summoned by the page-number field
-   * above the grid — and it rises OVER this list, because a footer is lifted by
-   * a transform so it never reflows the body. Without the matching reserve the
-   * last row of thumbs cannot be scrolled out from behind the button. Zero in
-   * the contents sheet, which has no field to raise a keyboard with.
+   * The keyboard summoned by the jump sheet's page-number field, above the
+   * grid, covers this much of it. Without the matching reserve the last rows of
+   * thumbs cannot be scrolled out from behind the keyboard. Zero in the
+   * contents sheet, which has no field to raise a keyboard with.
    */
   const keyboardLift = useSheetKeyboardLift();
   const { width } = useWindowDimensions();
@@ -117,6 +115,8 @@ export function PageThumbGrid({ pages, currentIndex, onSelect }: Props) {
       maxToRenderPerBatch={12}
       removeClippedSubviews
       showsVerticalScrollIndicator={false}
+      // One tap on a page goes there, also while the keyboard is up.
+      keyboardShouldPersistTaps="handled"
     />
   );
 }

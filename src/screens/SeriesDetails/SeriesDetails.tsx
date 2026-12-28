@@ -1,8 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   Share,
   StyleSheet,
@@ -41,8 +39,8 @@ import {
   SeasonEpisodeSkeleton,
 } from "@/components/series/SeasonEpisodeItem";
 import { LandscapeRail, type LandscapeItem } from "@/components/movie/LandscapeRail";
-import { CommentsSection } from "@/components/comments/CommentsSection";
-import { KeyboardLiftScrollView } from "@/components/common/KeyboardLiftScrollView";
+import { COMMENT_ROOM, CommentsSection } from "@/components/comments/CommentsSection";
+import { KeyboardFormScrollView } from "@/components/common/KeyboardFormScrollView";
 import { Chip } from "@/components/common/Chip";
 import { useSeries, useEpisodes, usePlayerEpisodes } from "@/hooks/useSeries";
 import { DownloadSheet, type DownloadRequestItem } from "@/downloads/DownloadSheet";
@@ -429,211 +427,202 @@ export function SeriesDetailsScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.container}>
-      {/* The comment composer at the foot of this page is the only text input
-          on a detail screen — on iOS nothing lifts it clear of the keyboard
-          without this. Android resizes the window itself (adjustResize in the
-          manifest), so it takes no behavior, same as AuthScreenShell. */}
       <GlassTarget targetRef={glass.blurTarget}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <KeyboardLiftScrollView
-            ref={scrollRef}
-            // Every frame: the glass bar follows this scroll (GlassScrollFeed).
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scroll}
-            // Without this the first tap on "Post" only dismisses the keyboard.
-            keyboardShouldPersistTaps="handled"
-          >
-            <TitleHero
-              title={series.title}
-              artUrl={series.posterUrl ?? series.coverUrl}
-              accessType={series.accessType}
-              tags={tags}
-              action={heroAction}
-              leading={{
-                icon: isFavorite ? "heart" : "heart-outline",
-                iconColor: isFavorite ? theme.colors.primary : undefined,
-                label: t.movie.favoritesAction,
-                accessibilityLabel: isFavorite ? t.movie.removeFromFavorites : t.movie.addToFavorites,
-                selected: isFavorite,
-                onPress: () => toggleWatchlist.mutate(seriesId),
-              }}
-              trailing={seasonAction}
-              fallbackIcon="tv-outline"
-            />
+        <KeyboardFormScrollView
+          ref={scrollRef}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+          fieldRoom={COMMENT_ROOM}
+        >
+          <TitleHero
+            title={series.title}
+            artUrl={series.posterUrl ?? series.coverUrl}
+            accessType={series.accessType}
+            tags={tags}
+            action={heroAction}
+            leading={{
+              icon: isFavorite ? "heart" : "heart-outline",
+              iconColor: isFavorite ? theme.colors.primary : undefined,
+              label: t.movie.favoritesAction,
+              accessibilityLabel: isFavorite ? t.movie.removeFromFavorites : t.movie.addToFavorites,
+              selected: isFavorite,
+              onPress: () => toggleWatchlist.mutate(seriesId),
+            }}
+            trailing={seasonAction}
+            fallbackIcon="tv-outline"
+          />
 
-            <FadeInView style={[styles.panel, { paddingBottom: dockClearance }]}>
-              {/* First, as on the movie page: what kind of thing this is, before the storyline. */}
-              {facts.length > 0 && (
-                <View style={styles.block}>
-                  <FactTiles items={facts} />
-                </View>
-              )}
+          <FadeInView style={[styles.panel, { paddingBottom: dockClearance }]}>
+            {/* First, as on the movie page: what kind of thing this is, before the storyline. */}
+            {facts.length > 0 && (
+              <View style={styles.block}>
+                <FactTiles items={facts} />
+              </View>
+            )}
 
-              {(!!story || unlocked) && (
-                <View style={[styles.block, styles.about]}>
-                  <ExpandableText
-                    text={story}
-                    moreLabel={t.common.showMore}
-                    lessLabel={t.common.showLess}
-                    style={styles.story}
-                  />
-                  {unlocked && <UnlockedNote text={t.series.unlockedNote} />}
-                </View>
-              )}
+            {(!!story || unlocked) && (
+              <View style={[styles.block, styles.about]}>
+                <ExpandableText
+                  text={story}
+                  moreLabel={t.common.showMore}
+                  lessLabel={t.common.showLess}
+                  style={styles.story}
+                />
+                {unlocked && <UnlockedNote text={t.series.unlockedNote} />}
+              </View>
+            )}
 
-              <View style={styles.episodes}>
-                <View style={styles.seasonRow}>
-                  {seasons.length > 1 && !episodesUnknown ? (
-                    <View style={styles.seasonScroll}>
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.seasonChips}
-                      >
-                        {seasons.map((season) => (
-                          <Chip
-                            key={season.seasonNumber}
-                            label={t.series.season.replace("{n}", String(season.seasonNumber))}
-                            selected={season.seasonNumber === activeSeason?.seasonNumber}
-                            onPress={() => chooseSeason(season.seasonNumber)}
-                            style={styles.seasonChip}
-                          />
-                        ))}
-                      </ScrollView>
-                      {/* A season button past the edge fades out instead of being cut off beside the count. */}
-                      <LinearGradient
-                        pointerEvents="none"
-                        colors={[withAlpha(theme.colors.surface, 0), theme.colors.surface]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.seasonFade}
-                      />
-                    </View>
-                  ) : (
-                    <ThemedText variant="section" accessibilityRole="header" style={styles.episodesTitle}>
-                      {t.series.episodesTitle}
-                    </ThemedText>
-                  )}
-                  {!episodesUnknown && activeSeason ? (
-                    <ThemedText variant="caption" tabular color={theme.colors.textFaint}>
-                      {t.series.episodeCount.replace("{n}", String(activeSeason.episodes.length))}
-                    </ThemedText>
-                  ) : null}
-                </View>
-
-                {episodesPending ? (
-                  <View style={styles.episodeList} accessibilityLabel={t.common.loading} accessible>
-                    {EPISODE_SKELETONS.map((key) => (
-                      <SeasonEpisodeSkeleton key={key} />
-                    ))}
-                  </View>
-                ) : episodesFailed ? (
-                  <View style={styles.episodesState} accessibilityRole="alert">
-                    <Ionicons name="cloud-offline-outline" size={30} color={theme.colors.textFaint} />
-                    <ThemedText variant="body" color={theme.colors.textBody} style={styles.centerText}>
-                      {t.series.episodesLoadError}
-                    </ThemedText>
-                    <Button
-                      title={t.common.retry}
-                      variant="secondary"
-                      icon="refresh"
-                      onPress={() => {
-                        episodesQuery.refetch();
-                      }}
+            <View style={styles.episodes}>
+              <View style={styles.seasonRow}>
+                {seasons.length > 1 && !episodesUnknown ? (
+                  <View style={styles.seasonScroll}>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.seasonChips}
+                    >
+                      {seasons.map((season) => (
+                        <Chip
+                          key={season.seasonNumber}
+                          label={t.series.season.replace("{n}", String(season.seasonNumber))}
+                          selected={season.seasonNumber === activeSeason?.seasonNumber}
+                          onPress={() => chooseSeason(season.seasonNumber)}
+                          style={styles.seasonChip}
+                        />
+                      ))}
+                    </ScrollView>
+                    {/* A season button past the edge fades out instead of being cut off beside the count. */}
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={[withAlpha(theme.colors.surface, 0), theme.colors.surface]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.seasonFade}
                     />
                   </View>
-                ) : activeSeason ? (
-                  <View style={styles.episodeList}>
-                    {shownEpisodes.map((episode) => {
-                      const progress = progressById.get(episode.id);
-                      // Episodes are movie rows, so they carry both texts too.
-                      const description = localizedDescription(episode, language)?.trim();
-                      return (
-                        <View key={episode.id}>
-                          <SeasonEpisodeItem
-                            episodeId={episode.id}
-                            title={episode.title}
-                            episodeNumber={episode.episodeNumber}
-                            durationMinutes={episode.duration}
-                            thumbnailUrl={episode.coverUrl ?? episode.posterUrl}
-                            locked={!canWatch}
-                            onLockedPress={handleSubscribe}
-                            onPress={handleEpisodePress}
-                            progressPercent={progress?.progressPercent ?? null}
-                            lastPositionSeconds={progress?.lastPositionSeconds ?? null}
-                          />
-                          {(!!description || showDownloadButtons) && (
-                            <View style={styles.episodeFooter}>
-                              <ThemedText
-                                variant="caption"
-                                weight="regular"
-                                numberOfLines={2}
-                                color={theme.colors.textMuted}
-                                style={styles.episodeText}
-                              >
-                                {description}
-                              </ThemedText>
-                              {showDownloadButtons && (
-                                <EpisodeDownloadButton
-                                  episodeId={episode.id}
-                                  title={episode.title}
-                                  onOpenDownloads={() => navigation.navigate("OfflineLibrary")}
-                                  onStart={() => startDownload(episode.title, [episode])}
-                                />
-                              )}
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
-                    {shownEpisodes.length < seasonEpisodes.length && (
-                      <Button
-                        title={t.series.showAll.replace("{n}", String(seasonEpisodes.length))}
-                        variant="outline"
-                        size="lg"
-                        labelLines={2}
-                        onPress={() => setShowAll(true)}
-                        style={styles.showAll}
-                      />
-                    )}
-                  </View>
                 ) : (
-                  <View style={styles.episodesState}>
-                    <Ionicons name="albums-outline" size={30} color={theme.colors.textFaint} />
-                    <ThemedText variant="body" color={theme.colors.textBody} style={styles.centerText}>
-                      {t.series.episodesEmpty}
-                    </ThemedText>
-                  </View>
+                  <ThemedText variant="section" accessibilityRole="header" style={styles.episodesTitle}>
+                    {t.series.episodesTitle}
+                  </ThemedText>
                 )}
+                {!episodesUnknown && activeSeason ? (
+                  <ThemedText variant="caption" tabular color={theme.colors.textFaint}>
+                    {t.series.episodeCount.replace("{n}", String(activeSeason.episodes.length))}
+                  </ThemedText>
+                ) : null}
               </View>
 
-              {alsoLike.length > 0 && (
-                <LandscapeRail title={t.movie.alsoLike} items={alsoLike} cardWidth={ALSO_LIKE_WIDTH} />
-              )}
-
-              {moreOpen ? (
-                <>
-                  {/* Nothing at all when the show carries no cast. */}
-                  {!!series.actors?.length && (
-                    <CastRail title={t.movie.cast} actors={series.actors} onPress={goToActorDetails} />
+              {episodesPending ? (
+                <View style={styles.episodeList} accessibilityLabel={t.common.loading} accessible>
+                  {EPISODE_SKELETONS.map((key) => (
+                    <SeasonEpisodeSkeleton key={key} />
+                  ))}
+                </View>
+              ) : episodesFailed ? (
+                <View style={styles.episodesState} accessibilityRole="alert">
+                  <Ionicons name="cloud-offline-outline" size={30} color={theme.colors.textFaint} />
+                  <ThemedText variant="body" color={theme.colors.textBody} style={styles.centerText}>
+                    {t.series.episodesLoadError}
+                  </ThemedText>
+                  <Button
+                    title={t.common.retry}
+                    variant="secondary"
+                    icon="refresh"
+                    onPress={() => {
+                      episodesQuery.refetch();
+                    }}
+                  />
+                </View>
+              ) : activeSeason ? (
+                <View style={styles.episodeList}>
+                  {shownEpisodes.map((episode) => {
+                    const progress = progressById.get(episode.id);
+                    // Episodes are movie rows, so they carry both texts too.
+                    const description = localizedDescription(episode, language)?.trim();
+                    return (
+                      <View key={episode.id}>
+                        <SeasonEpisodeItem
+                          episodeId={episode.id}
+                          title={episode.title}
+                          episodeNumber={episode.episodeNumber}
+                          durationMinutes={episode.duration}
+                          thumbnailUrl={episode.coverUrl ?? episode.posterUrl}
+                          locked={!canWatch}
+                          onLockedPress={handleSubscribe}
+                          onPress={handleEpisodePress}
+                          progressPercent={progress?.progressPercent ?? null}
+                          lastPositionSeconds={progress?.lastPositionSeconds ?? null}
+                        />
+                        {(!!description || showDownloadButtons) && (
+                          <View style={styles.episodeFooter}>
+                            <ThemedText
+                              variant="caption"
+                              weight="regular"
+                              numberOfLines={2}
+                              color={theme.colors.textMuted}
+                              style={styles.episodeText}
+                            >
+                              {description}
+                            </ThemedText>
+                            {showDownloadButtons && (
+                              <EpisodeDownloadButton
+                                episodeId={episode.id}
+                                title={episode.title}
+                                onOpenDownloads={() => navigation.navigate("OfflineLibrary")}
+                                onStart={() => startDownload(episode.title, [episode])}
+                              />
+                            )}
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
+                  {shownEpisodes.length < seasonEpisodes.length && (
+                    <Button
+                      title={t.series.showAll.replace("{n}", String(seasonEpisodes.length))}
+                      variant="outline"
+                      size="lg"
+                      labelLines={2}
+                      onPress={() => setShowAll(true)}
+                      style={styles.showAll}
+                    />
                   )}
-                  {rows.length > 0 && (
-                    <View style={styles.block}>
-                      <DetailCard rows={rows} />
-                    </View>
-                  )}
-                  <CommentsSection seriesId={seriesId} />
-                </>
+                </View>
               ) : (
-                <View style={styles.block}>
-                  <OpenRow label={t.series.moreRow} onPress={() => setMoreOpen(true)} />
+                <View style={styles.episodesState}>
+                  <Ionicons name="albums-outline" size={30} color={theme.colors.textFaint} />
+                  <ThemedText variant="body" color={theme.colors.textBody} style={styles.centerText}>
+                    {t.series.episodesEmpty}
+                  </ThemedText>
                 </View>
               )}
-            </FadeInView>
-          </KeyboardLiftScrollView>
-          <GlassScrollFeed scrollRef={scrollRef} scrollY={glass.scrollY} />
-        </KeyboardAvoidingView>
+            </View>
+
+            {alsoLike.length > 0 && (
+              <LandscapeRail title={t.movie.alsoLike} items={alsoLike} cardWidth={ALSO_LIKE_WIDTH} />
+            )}
+
+            {moreOpen ? (
+              <>
+                {/* Nothing at all when the show carries no cast. */}
+                {!!series.actors?.length && (
+                  <CastRail title={t.movie.cast} actors={series.actors} onPress={goToActorDetails} />
+                )}
+                {rows.length > 0 && (
+                  <View style={styles.block}>
+                    <DetailCard rows={rows} />
+                  </View>
+                )}
+                <CommentsSection seriesId={seriesId} />
+              </>
+            ) : (
+              <View style={styles.block}>
+                <OpenRow label={t.series.moreRow} onPress={() => setMoreOpen(true)} />
+              </View>
+            )}
+          </FadeInView>
+        </KeyboardFormScrollView>
+        <GlassScrollFeed scrollRef={scrollRef} scrollY={glass.scrollY} />
       </GlassTarget>
       {canDownload && (
         <DownloadSheet
@@ -661,7 +650,6 @@ export function SeriesDetailsScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  flex: { flex: 1 },
   center: {
     flex: 1,
     backgroundColor: theme.colors.background,

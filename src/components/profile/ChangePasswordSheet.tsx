@@ -155,10 +155,9 @@ export function ChangePasswordSheet({ visible, onClose }: Props) {
       ) : (
         <SheetForm
           actionStyle={accountActionBar}
-          /* Pinned outside the scroll, floated above the keyboard by SheetForm,
-             so the submit is never something you have to scroll to find while
-             the last field is focused. The failure line rides with it for the
-             same reason. */
+          /* Pinned to the end of the form by SheetForm: in sight whenever the
+             keyboard is down, and behind it while you type. The failure line
+             rides with it. */
           action={
             <>
               {error ? <Notice message={error} /> : null}
@@ -203,6 +202,8 @@ export function ChangePasswordSheet({ visible, onClose }: Props) {
                   textContentType="password"
                   autoComplete="current-password"
                   returnKeyType="next"
+                  // The keyboard stays up on its way to the next box.
+                  submitBehavior="submit"
                   onSubmitEditing={() => newRef.current?.focus()}
                 />
               </View>
@@ -229,6 +230,8 @@ export function ChangePasswordSheet({ visible, onClose }: Props) {
                   textContentType="newPassword"
                   autoComplete="new-password"
                   returnKeyType="next"
+                  // The keyboard stays up on its way to the next box.
+                  submitBehavior="submit"
                   onSubmitEditing={() => confirmRef.current?.focus()}
                 />
               </View>

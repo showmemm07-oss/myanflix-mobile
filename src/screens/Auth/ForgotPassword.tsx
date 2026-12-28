@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AuthScreenShell } from "@/components/auth/AuthScreenShell";
+import { FormStep } from "@/components/common/KeyboardFormScrollView";
 import { AuthHero } from "@/components/auth/AuthHero";
 import { AuthTopBar } from "@/components/auth/AuthTopBar";
 import { AuthField } from "@/components/auth/AuthField";
@@ -255,6 +256,7 @@ export function ForgotPasswordScreen({ route, navigation }: Props) {
   if (step === "done") {
     return (
       <AuthScreenShell>
+        <FormStep step={step} />
         <AuthHero size="done">
           <Pop style={styles.successBadge}>
             <Ionicons name="checkmark-circle-outline" size={32} color={theme.colors.success} />
@@ -300,6 +302,7 @@ export function ForgotPasswordScreen({ route, navigation }: Props) {
 
   return (
     <AuthScreenShell>
+      <FormStep step={step} />
       <AuthTopBar
         onBack={handleBack}
         backDisabled={isSubmitting}

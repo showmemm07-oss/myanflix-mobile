@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Modal,
   Pressable,
@@ -7,7 +7,6 @@ import {
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
-  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -21,11 +20,12 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useKeyboardInset } from "@/hooks/useKeyboardInset";
+import { FormSettledContext, KeyboardFormScrollView } from "@/components/common/KeyboardFormScrollView";
 import { LtIconButton } from "@/lottery/components/LtButton";
 import { LtText } from "@/lottery/components/LtText";
 import { LtToastHost } from "@/lottery/components/LtToast";
 import { LT_COPY } from "@/lottery/copy";
+import { useKeyboardRise } from "@/lottery/hooks/useKeyboardRise";
 import { LT, LT_EASE, LT_RADIUS, LT_SHADOW } from "@/lottery/theme/tokens";
 
 export interface LtSheetProps {
@@ -71,21 +71,15 @@ export interface LtSheetProps {
   /** Floats 8 above the footer, inside the sheet, across the body (Confirm's undo toast). */
   footerOverlay?: ReactNode;
   /**
-   * The body holds a text field (Confirm's typed quantity): the sheet rides on
-   * the software keyboard and shortens to fit above it. Off by default.
+   * The body holds a text field (Confirm's typed quantity): a box the keyboard
+   * would cover is moved up just enough to be seen. Off by default.
    */
   keyboardAware?: boolean;
-  /** The body's ScrollView, so a caller can bring a focused field into view. */
-  scrollRef?: Ref<ScrollViewInstance>;
 }
 
 const ENTER_MS = 280;
 const EXIT_MS = 200;
 const REDUCED_MS = 120;
-/** The keyboard lift glides about as fast as the keyboard itself. */
-const LIFT_MS = 250;
-/** Room kept between the status bar and a sheet that had to shorten for the keyboard. */
-const KEYBOARD_TOP_AIR = 8;
 
 /**
  * THE LOTTERY SHEET (lt-base 6.13): components/ui/BottomSheet.tsx's Modal
@@ -102,12 +96,12 @@ const KEYBOARD_TOP_AIR = 8;
  * scrim fading with it; reduced motion: a 120ms fade, no movement. Unlike the
  * app sheet it stays mounted through its exit, so the way out is seen too.
  *
- * Keyboard (`keyboardAware`, Confirm only): the same Modal props keep this
- * window still while the keyboard opens, so the sheet moves itself — it rises
- * by the covered strip (`useKeyboardInset`, hooks/, read-only here: the same
- * measurement BottomSheet makes, and 0 when the platform already moved the
- * window) and its height is capped to what is left above the keyboard, so the
- * header never leaves the screen. Reduced motion: it steps without gliding.
+ * Keyboard (`keyboardAware`, Confirm only): the same rule as every form of the
+ * app (KeyboardFormScrollView) — a box you can see does not move, a covered
+ * one moves up just enough. While everything fits there is nothing to scroll,
+ * so the sheet itself rises by that much (`useKeyboardRise`); once the rows
+ * need scrolling the sheet stands still and its body scrolls instead. The
+ * footer stays behind the keyboard until it closes.
  */
 export function LtSheet({
   visible,
@@ -123,7 +117,6 @@ export function LtSheet({
   footerDivider = true,
   footerOverlay,
   keyboardAware = false,
-  scrollRef,
 }: LtSheetProps) {
   const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
@@ -135,18 +128,27 @@ export function LtSheet({
   const sheetHeight = useSharedValue(windowHeight);
   const drag = useSharedValue(0);
 
-  const keyboard = useKeyboardInset(visible && keyboardAware);
-  const lift = useSharedValue(keyboard);
-  useEffect(() => {
-    lift.value = reduceMotion ? keyboard : withTiming(keyboard, { duration: LIFT_MS, easing: LT_EASE });
-  }, [keyboard, reduceMotion, lift]);
+  /** The body's own height and its content's: taller content means the body scrolls. */
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const scrolls = contentHeight > bodyHeight + 1;
+  const rise = useKeyboardRise(visible && keyboardAware && !scrolls);
+  /** The sheet has finished sliding in: a form in it can trust where it is on the screen. */
+  const [arrived, setArrived] = useState(false);
 
   useEffect(() => {
     if (visible) {
       setMounted(true);
       drag.value = 0;
-      shown.value = withTiming(1, { duration: reduceMotion ? REDUCED_MS : ENTER_MS, easing: LT_EASE });
+      shown.value = withTiming(
+        1,
+        { duration: reduceMotion ? REDUCED_MS : ENTER_MS, easing: LT_EASE },
+        (finished) => {
+          if (finished) runOnJS(setArrived)(true);
+        },
+      );
     } else {
+      setArrived(false);
       shown.value = withTiming(
         0,
         { duration: reduceMotion ? REDUCED_MS : EXIT_MS, easing: Easing.in(Easing.quad) },
@@ -176,8 +178,8 @@ export function LtSheet({
 
   const sheetStyle = useAnimatedStyle(() =>
     reduceMotion
-      ? { opacity: shown.value, transform: [{ translateY: drag.value - lift.value }] }
-      : { transform: [{ translateY: (1 - shown.value) * sheetHeight.value + drag.value - lift.value }] },
+      ? { opacity: shown.value, transform: [{ translateY: drag.value - rise.value }] }
+      : { transform: [{ translateY: (1 - shown.value) * sheetHeight.value + drag.value - rise.value }] },
   );
   const scrimStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
 
@@ -188,14 +190,10 @@ export function LtSheet({
 
   if (!mounted) return null;
 
-  // With the keyboard up the sheet sits on it: the safe-area bottom is under the keyboard, and the
-  // sheet may be no taller than the space left above it.
-  const keyboardUp = keyboard > 0;
-  const maxHeight = keyboardUp
-    ? Math.min(windowHeight * 0.9, windowHeight - keyboard - insets.top - KEYBOARD_TOP_AIR)
-    : windowHeight * 0.9;
+  const maxHeight = windowHeight * 0.9;
   const stack = footerLayout === "stack";
-  const footerBottom = (stack ? 8 : 16) + (keyboardUp ? 0 : insets.bottom);
+  const footerBottom = (stack ? 8 : 16) + insets.bottom;
+  const bodyContentStyle = [styles.body, bodyStyle, !footer && { paddingBottom: 20 + insets.bottom }];
 
   return (
     <Modal
@@ -243,15 +241,31 @@ export function LtSheet({
             </View>
           </GestureDetector>
 
-          <ScrollView
-            ref={scrollRef}
-            style={styles.bodyScroll}
-            contentContainerStyle={[styles.body, bodyStyle, !footer && { paddingBottom: 20 + insets.bottom }]}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {children}
-          </ScrollView>
+          {keyboardAware ? (
+            <FormSettledContext.Provider value={arrived}>
+              <KeyboardFormScrollView
+                enabled={scrolls}
+                // The footer under the body is behind the keyboard too: only what covers the body itself is added.
+                extraKeyboardSpace={-footerHeight}
+                style={styles.bodyScroll}
+                contentContainerStyle={bodyContentStyle}
+                showsVerticalScrollIndicator={false}
+                onLayout={(event) => setBodyHeight(event.nativeEvent.layout.height)}
+                onContentSizeChange={(_width, height) => setContentHeight(height)}
+              >
+                {children}
+              </KeyboardFormScrollView>
+            </FormSettledContext.Provider>
+          ) : (
+            <ScrollView
+              style={styles.bodyScroll}
+              contentContainerStyle={bodyContentStyle}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
+          )}
 
           {/* Inside the sheet's own box (so it takes touches on Android too), 8 above the footer. Kept mounted
               whenever the prop is given (even null), so what it holds can play its own exit. Placed BEFORE the footer

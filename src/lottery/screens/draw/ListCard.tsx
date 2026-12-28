@@ -16,9 +16,6 @@ import { LT } from "@/lottery/theme/tokens";
 
 const L = DRAW_COPY.list;
 
-/** Page rows never need lifting by hand: the page's KeyboardLiftScrollView keeps a focused box in view. */
-function placedNowhere(): void {}
-
 /** Where every Lottery toast sits: 64 under the safe-area top, just under the 56pt top bar (LtToastHost). */
 const TOAST_TOP = 64;
 
@@ -137,7 +134,6 @@ export const ListCard = memo(function ListCard({
                   onFocus={actions.onFocus}
                   onBlur={actions.onBlur}
                   onRemove={actions.onRemove}
-                  onPlaced={placedNowhere}
                   flashKey={flash?.number === row.number ? flash.key : 0}
                 />
               );

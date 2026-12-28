@@ -6,8 +6,10 @@ import {
   StyleSheet,
   TextInput,
   View,
+  type ScrollViewProps,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { KeyboardFormScrollView } from "@/components/common/KeyboardFormScrollView";
 import { ThemedText } from "@/components/ui/ThemedText";
 import { theme } from "@/theme";
 import { ticketLabel, type Campaign } from "./api";
@@ -20,6 +22,11 @@ const RANGE = 100;
 const TAB_WIDTH = 78;
 /** The most tickets one purchase may hold. */
 const MOST_PER_PURCHASE = 100;
+
+/** While you type in "Find a number" the list can be scrolled clear of the keyboard, down to its last row. */
+const renderScroll = (props: ScrollViewProps) => (
+  <KeyboardFormScrollView {...props} />
+);
 
 type Props = {
   campaign: Campaign;
@@ -175,6 +182,7 @@ export function TicketNumberBoard({
       keyExtractor={String}
       initialNumToRender={45}
       keyboardShouldPersistTaps="handled"
+      renderScrollComponent={renderScroll}
       contentContainerStyle={b.body}
       ListHeaderComponent={header}
       ListEmptyComponent={

@@ -1,7 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -28,10 +26,10 @@ import { ThemedText } from "@/components/ui/ThemedText";
 import { TopBar } from "@/components/layout/TopBar";
 import { GlassBarBackground, GlassScrollFeed, GlassTarget, useGlassBar } from "@/components/layout/GlassBar";
 import { Chip } from "@/components/common/Chip";
-import { KeyboardLiftScrollView } from "@/components/common/KeyboardLiftScrollView";
+import { KeyboardFormScrollView } from "@/components/common/KeyboardFormScrollView";
 import { ProgressTrack } from "@/components/common/ProgressTrack";
 import { Skeleton } from "@/components/common/Skeleton";
-import { CommentsSection } from "@/components/comments/CommentsSection";
+import { COMMENT_ROOM, CommentsSection } from "@/components/comments/CommentsSection";
 import { AuthorPortrait } from "@/components/books/AuthorPortrait";
 import { BookCover, bookCorners } from "@/components/books/BookCover";
 import { BookRail } from "@/components/books/BookRail";
@@ -322,278 +320,273 @@ export function BookDetailsScreen({ route, navigation }: Props) {
   return (
     <View style={styles.container}>
       <GlassTarget targetRef={glass.blurTarget}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <KeyboardLiftScrollView
-            ref={scrollRef}
-            // Every frame: the glass bar follows this scroll (GlassScrollFeed).
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: dockClearance }}
-            // Without this the first tap on "Post" only dismisses the keyboard.
-            keyboardShouldPersistTaps="handled"
-          >
-            {/* -------- hero: the cover on its own art, facts, title, author, the round CTA -------- */}
-            <View style={styles.hero}>
-              <View style={styles.heroArt} pointerEvents="none">
-                {book.coverUrl ? (
-                  <FadeInView style={StyleSheet.absoluteFill}>
-                    <Image
-                      source={{ uri: book.coverUrl }}
-                      style={StyleSheet.absoluteFill}
-                      contentFit="cover"
-                      blurRadius={24}
-                      cachePolicy="memory-disk"
-                    />
-                  </FadeInView>
-                ) : null}
-                <View style={[StyleSheet.absoluteFill, styles.heroWash]} />
-                <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: insets.top + 140 }]} />
-                <LinearGradient colors={FOOT_SCRIM} locations={[0, 0.58, 1]} style={styles.footScrim} />
-              </View>
-
-              <View style={[styles.heroContent, { paddingTop: insets.top + HERO_TOP }]}>
-                <View style={styles.coverRow}>
-                  <FadeInView from="bottom" delay={80}>
-                    <View style={[styles.coverShadow, bookCorners("lg"), { width: coverWidth }]}>
-                      <BookCover title={book.title} coverUrl={book.coverUrl} size="lg" />
-                    </View>
-                  </FadeInView>
-                  <View style={styles.facts}>
-                    <Fact label={t.books.format} value={formatLabel} />
-                    <Fact label={t.books.chaptersLabel} value={String(chapterTotal)} />
-                    {sectionCount > 0 && <Fact label={t.books.sectionsLabel} value={String(sectionCount)} />}
-                  </View>
-                </View>
-
-                <View style={styles.titleBlock}>
-                  <ThemedText variant="display" accessibilityRole="header">
-                    {book.title}
-                  </ThemedText>
-                  {authorId ? (
-                    <Pressable
-                      onPress={openAuthor}
-                      accessibilityRole="link"
-                      accessibilityLabel={byLine}
-                      style={({ pressed }) => [
-                        styles.authorLink,
-                        pressed && (reduceMotion ? styles.pressedStill : styles.pressed),
-                      ]}
-                    >
-                      <AuthorPortrait
-                        id={authorId}
-                        name={book.authorRef?.name ?? book.author}
-                        imageUrl={book.authorRef?.imageUrl}
-                        size={28}
-                      />
-                      <ThemedText variant="body" weight="bold" color={theme.colors.textBody} style={styles.authorName}>
-                        {byLine}
-                      </ThemedText>
-                      <Ionicons name="chevron-forward" size={16} color={theme.colors.textBody} />
-                    </Pressable>
-                  ) : (
-                    <View style={styles.authorLink}>
-                      <ThemedText variant="body" weight="bold" color={theme.colors.textBody} style={styles.authorName}>
-                        {byLine}
-                      </ThemedText>
-                    </View>
-                  )}
-                </View>
-              </View>
-
-              <Pressable
-                onPress={startCta}
-                disabled={ctaDisabled}
-                accessibilityRole="button"
-                accessibilityLabel={ctaLabel}
-                accessibilityState={{ disabled: ctaDisabled }}
-                style={({ pressed }) => [
-                  styles.fab,
-                  locked && styles.premiumFab,
-                  ctaDisabled && styles.disabled,
-                  pressed && !ctaDisabled && (reduceMotion ? styles.pressedStill : styles.pressed),
-                ]}
-              >
-                <Ionicons
-                  name={locked ? "lock-closed-outline" : booksAccess === "unavailable" ? "refresh" : "book-outline"}
-                  size={30}
-                  color={locked ? theme.colors.onPremium : theme.colors.onPlay}
-                />
-              </Pressable>
+        <KeyboardFormScrollView
+          ref={scrollRef}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: dockClearance }}
+          fieldRoom={COMMENT_ROOM}
+        >
+          {/* -------- hero: the cover on its own art, facts, title, author, the round CTA -------- */}
+          <View style={styles.hero}>
+            <View style={styles.heroArt} pointerEvents="none">
+              {book.coverUrl ? (
+                <FadeInView style={StyleSheet.absoluteFill}>
+                  <Image
+                    source={{ uri: book.coverUrl }}
+                    style={StyleSheet.absoluteFill}
+                    contentFit="cover"
+                    blurRadius={24}
+                    cachePolicy="memory-disk"
+                  />
+                </FadeInView>
+              ) : null}
+              <View style={[StyleSheet.absoluteFill, styles.heroWash]} />
+              <LinearGradient colors={TOP_SCRIM} style={[styles.topScrim, { height: insets.top + 140 }]} />
+              <LinearGradient colors={FOOT_SCRIM} locations={[0, 0.58, 1]} style={styles.footScrim} />
             </View>
 
-            {/* -------- where the reader is -------- */}
-            <View style={styles.body}>
-              <Pressable
-                onPress={startCta}
-                disabled={ctaDisabled}
-                accessibilityRole="button"
-                accessibilityLabel={[ctaLabel, positionLine].filter(Boolean).join(", ")}
-                accessibilityState={{ disabled: ctaDisabled }}
-                style={({ pressed }) => [ctaDisabled && styles.disabled, pressed && styles.pressedStill]}
-              >
-                <View style={styles.positionHead}>
-                  <View style={styles.positionLabel}>
-                    <ThemedText variant="body" weight="extrabold">
-                      {ctaLabel}
-                    </ThemedText>
-                    {!hasBookmark && <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />}
+            <View style={[styles.heroContent, { paddingTop: insets.top + HERO_TOP }]}>
+              <View style={styles.coverRow}>
+                <FadeInView from="bottom" delay={80}>
+                  <View style={[styles.coverShadow, bookCorners("lg"), { width: coverWidth }]}>
+                    <BookCover title={book.title} coverUrl={book.coverUrl} size="lg" />
                   </View>
-                  {hasBookmark && (
-                    <ThemedText variant="caption" weight="bold" tabular>
-                      {`${Math.round(progress.progress)}%`}
+                </FadeInView>
+                <View style={styles.facts}>
+                  <Fact label={t.books.format} value={formatLabel} />
+                  <Fact label={t.books.chaptersLabel} value={String(chapterTotal)} />
+                  {sectionCount > 0 && <Fact label={t.books.sectionsLabel} value={String(sectionCount)} />}
+                </View>
+              </View>
+
+              <View style={styles.titleBlock}>
+                <ThemedText variant="display" accessibilityRole="header">
+                  {book.title}
+                </ThemedText>
+                {authorId ? (
+                  <Pressable
+                    onPress={openAuthor}
+                    accessibilityRole="link"
+                    accessibilityLabel={byLine}
+                    style={({ pressed }) => [
+                      styles.authorLink,
+                      pressed && (reduceMotion ? styles.pressedStill : styles.pressed),
+                    ]}
+                  >
+                    <AuthorPortrait
+                      id={authorId}
+                      name={book.authorRef?.name ?? book.author}
+                      imageUrl={book.authorRef?.imageUrl}
+                      size={28}
+                    />
+                    <ThemedText variant="body" weight="bold" color={theme.colors.textBody} style={styles.authorName}>
+                      {byLine}
                     </ThemedText>
-                  )}
+                    <Ionicons name="chevron-forward" size={16} color={theme.colors.textBody} />
+                  </Pressable>
+                ) : (
+                  <View style={styles.authorLink}>
+                    <ThemedText variant="body" weight="bold" color={theme.colors.textBody} style={styles.authorName}>
+                      {byLine}
+                    </ThemedText>
+                  </View>
+                )}
+              </View>
+            </View>
+
+            <Pressable
+              onPress={startCta}
+              disabled={ctaDisabled}
+              accessibilityRole="button"
+              accessibilityLabel={ctaLabel}
+              accessibilityState={{ disabled: ctaDisabled }}
+              style={({ pressed }) => [
+                styles.fab,
+                locked && styles.premiumFab,
+                ctaDisabled && styles.disabled,
+                pressed && !ctaDisabled && (reduceMotion ? styles.pressedStill : styles.pressed),
+              ]}
+            >
+              <Ionicons
+                name={locked ? "lock-closed-outline" : booksAccess === "unavailable" ? "refresh" : "book-outline"}
+                size={30}
+                color={locked ? theme.colors.onPremium : theme.colors.onPlay}
+              />
+            </Pressable>
+          </View>
+
+          {/* -------- where the reader is -------- */}
+          <View style={styles.body}>
+            <Pressable
+              onPress={startCta}
+              disabled={ctaDisabled}
+              accessibilityRole="button"
+              accessibilityLabel={[ctaLabel, positionLine].filter(Boolean).join(", ")}
+              accessibilityState={{ disabled: ctaDisabled }}
+              style={({ pressed }) => [ctaDisabled && styles.disabled, pressed && styles.pressedStill]}
+            >
+              <View style={styles.positionHead}>
+                <View style={styles.positionLabel}>
+                  <ThemedText variant="body" weight="extrabold">
+                    {ctaLabel}
+                  </ThemedText>
+                  {!hasBookmark && <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />}
                 </View>
                 {hasBookmark && (
-                  <ProgressTrack
-                    progress={progress.progress / 100}
-                    height={4}
-                    trackColor={theme.colors.tonalStrong}
-                    style={styles.positionTrack}
-                  />
-                )}
-                {positionLine && (
-                  <ThemedText variant="caption" numberOfLines={2} style={styles.positionLine}>
-                    {positionLine}
+                  <ThemedText variant="caption" weight="bold" tabular>
+                    {`${Math.round(progress.progress)}%`}
                   </ThemedText>
-                )}
-              </Pressable>
-
-              {/* -------- categories, summary, published -------- */}
-              {book.categories.length > 0 && (
-                <View style={styles.chipRow}>
-                  {book.categories.map((category) => (
-                    <Chip key={category.id} label={category.name} />
-                  ))}
-                </View>
-              )}
-              {book.description.length > 0 && (
-                <View style={styles.summary}>
-                  <ExpandableText text={book.description} />
-                </View>
-              )}
-              {publishedAt && (
-                <View style={styles.published}>
-                  <Ionicons name="calendar-outline" size={16} color={theme.colors.textMuted} />
-                  <ThemedText variant="caption" tabular style={styles.publishedText}>
-                    {t.books.publishedOn.replace("{date}", format(new Date(publishedAt), "d MMM yyyy"))}
-                  </ThemedText>
-                </View>
-              )}
-
-              {/* -------- languages -------- */}
-              <View style={styles.section}>
-                <LanguagePanel
-                  editions={book.editions}
-                  selectedEditionId={selectedEdition?.id}
-                  onSelect={selectEdition}
-                />
-              </View>
-
-              {/* -------- chapters -------- */}
-              <View style={styles.section}>
-                <SectionHeader
-                  title={t.books.chapterList}
-                  inset={false}
-                  titleLines={2}
-                  style={styles.chapterHeader}
-                  accessory={
-                    <View style={styles.chapterAccessory}>
-                      <ThemedText variant="caption" tabular color={theme.colors.textFaint}>
-                        {chapterCountLabel}
-                      </ThemedText>
-                      <IconButton
-                        icon="swap-vertical-outline"
-                        variant="ghost"
-                        size="sm"
-                        color={reversed ? theme.colors.link : theme.colors.textMuted}
-                        onPress={() => setReversed((value) => !value)}
-                        accessibilityLabel={t.books.sortOrder}
-                      />
-                    </View>
-                  }
-                />
-                {chaptersQuery.isLoading ? (
-                  <View>
-                    {Array.from({ length: 4 }).map((_, index) => (
-                      <ChapterRowSkeleton key={index} />
-                    ))}
-                  </View>
-                ) : chaptersQuery.isError ? (
-                  <EmptyState
-                    fill={false}
-                    message={t.books.loadError}
-                    icon="cloud-offline-outline"
-                    tone={theme.colors.danger}
-                    actionLabel={t.common.retry}
-                    onAction={() => chaptersQuery.refetch()}
-                  />
-                ) : chapters.length === 0 ? (
-                  <ThemedText variant="caption" style={styles.noChapters}>
-                    {t.books.noChapters}
-                  </ThemedText>
-                ) : groups ? (
-                  groups.map((group) => (
-                    <View key={group.part?.id ?? "unparted"}>
-                      {group.part && <PartHeader number={group.part.number} title={group.part.title} />}
-                      {group.chapters.map((chapter) => (
-                        <View key={chapter.id}>
-                          <ChapterRow
-                            chapter={chapter}
-                            isPdf={book.type === "PDF"}
-                            bookmarked={progress?.chapterId === chapter.id}
-                            progress={progress?.chapterId === chapter.id ? bookmark?.depth : undefined}
-                            locked={locked}
-                            onPress={checking ? undefined : openChapter}
-                          />
-                          {chapter.status === "READY" && (chapter.sections?.length ?? 0) > 0 && (
-                            <SectionList
-                              chapter={chapter}
-                              isPdf={book.type === "PDF"}
-                              locked={locked}
-                              onPress={checking ? undefined : (section) => openSection(chapter, section)}
-                            />
-                          )}
-                        </View>
-                      ))}
-                    </View>
-                  ))
-                ) : (
-                  chapters.map((chapter) => (
-                    <ChapterRow
-                      key={chapter.id}
-                      chapter={chapter}
-                      isPdf={book.type === "PDF"}
-                      bookmarked={progress?.chapterId === chapter.id}
-                      progress={progress?.chapterId === chapter.id ? bookmark?.depth : undefined}
-                      locked={locked}
-                      onPress={checking ? undefined : openChapter}
-                    />
-                  ))
                 )}
               </View>
-            </View>
-
-            {/* -------- more by the same author -------- */}
-            {moreBy.length > 0 && (
-              <View style={styles.section}>
-                <BookRail
-                  title={t.books.moreBy.replace("{author}", book.author)}
-                  books={moreBy}
-                  onPressBook={openBook}
-                  onSeeAll={openAuthor}
-                  seeAllLabel={t.common.seeAll}
+              {hasBookmark && (
+                <ProgressTrack
+                  progress={progress.progress / 100}
+                  height={4}
+                  trackColor={theme.colors.tonalStrong}
+                  style={styles.positionTrack}
                 />
+              )}
+              {positionLine && (
+                <ThemedText variant="caption" numberOfLines={2} style={styles.positionLine}>
+                  {positionLine}
+                </ThemedText>
+              )}
+            </Pressable>
+
+            {/* -------- categories, summary, published -------- */}
+            {book.categories.length > 0 && (
+              <View style={styles.chipRow}>
+                {book.categories.map((category) => (
+                  <Chip key={category.id} label={category.name} />
+                ))}
+              </View>
+            )}
+            {book.description.length > 0 && (
+              <View style={styles.summary}>
+                <ExpandableText text={book.description} />
+              </View>
+            )}
+            {publishedAt && (
+              <View style={styles.published}>
+                <Ionicons name="calendar-outline" size={16} color={theme.colors.textMuted} />
+                <ThemedText variant="caption" tabular style={styles.publishedText}>
+                  {t.books.publishedOn.replace("{date}", format(new Date(publishedAt), "d MMM yyyy"))}
+                </ThemedText>
               </View>
             )}
 
-            {/* -------- comments -------- */}
-            <View style={[styles.body, styles.section]}>
-              <CommentsSection bookId={bookId} />
+            {/* -------- languages -------- */}
+            <View style={styles.section}>
+              <LanguagePanel
+                editions={book.editions}
+                selectedEditionId={selectedEdition?.id}
+                onSelect={selectEdition}
+              />
             </View>
-          </KeyboardLiftScrollView>
-          <GlassScrollFeed scrollRef={scrollRef} scrollY={glass.scrollY} />
-        </KeyboardAvoidingView>
+
+            {/* -------- chapters -------- */}
+            <View style={styles.section}>
+              <SectionHeader
+                title={t.books.chapterList}
+                inset={false}
+                titleLines={2}
+                style={styles.chapterHeader}
+                accessory={
+                  <View style={styles.chapterAccessory}>
+                    <ThemedText variant="caption" tabular color={theme.colors.textFaint}>
+                      {chapterCountLabel}
+                    </ThemedText>
+                    <IconButton
+                      icon="swap-vertical-outline"
+                      variant="ghost"
+                      size="sm"
+                      color={reversed ? theme.colors.link : theme.colors.textMuted}
+                      onPress={() => setReversed((value) => !value)}
+                      accessibilityLabel={t.books.sortOrder}
+                    />
+                  </View>
+                }
+              />
+              {chaptersQuery.isLoading ? (
+                <View>
+                  {Array.from({ length: 4 }).map((_, index) => (
+                    <ChapterRowSkeleton key={index} />
+                  ))}
+                </View>
+              ) : chaptersQuery.isError ? (
+                <EmptyState
+                  fill={false}
+                  message={t.books.loadError}
+                  icon="cloud-offline-outline"
+                  tone={theme.colors.danger}
+                  actionLabel={t.common.retry}
+                  onAction={() => chaptersQuery.refetch()}
+                />
+              ) : chapters.length === 0 ? (
+                <ThemedText variant="caption" style={styles.noChapters}>
+                  {t.books.noChapters}
+                </ThemedText>
+              ) : groups ? (
+                groups.map((group) => (
+                  <View key={group.part?.id ?? "unparted"}>
+                    {group.part && <PartHeader number={group.part.number} title={group.part.title} />}
+                    {group.chapters.map((chapter) => (
+                      <View key={chapter.id}>
+                        <ChapterRow
+                          chapter={chapter}
+                          isPdf={book.type === "PDF"}
+                          bookmarked={progress?.chapterId === chapter.id}
+                          progress={progress?.chapterId === chapter.id ? bookmark?.depth : undefined}
+                          locked={locked}
+                          onPress={checking ? undefined : openChapter}
+                        />
+                        {chapter.status === "READY" && (chapter.sections?.length ?? 0) > 0 && (
+                          <SectionList
+                            chapter={chapter}
+                            isPdf={book.type === "PDF"}
+                            locked={locked}
+                            onPress={checking ? undefined : (section) => openSection(chapter, section)}
+                          />
+                        )}
+                      </View>
+                    ))}
+                  </View>
+                ))
+              ) : (
+                chapters.map((chapter) => (
+                  <ChapterRow
+                    key={chapter.id}
+                    chapter={chapter}
+                    isPdf={book.type === "PDF"}
+                    bookmarked={progress?.chapterId === chapter.id}
+                    progress={progress?.chapterId === chapter.id ? bookmark?.depth : undefined}
+                    locked={locked}
+                    onPress={checking ? undefined : openChapter}
+                  />
+                ))
+              )}
+            </View>
+          </View>
+
+          {/* -------- more by the same author -------- */}
+          {moreBy.length > 0 && (
+            <View style={styles.section}>
+              <BookRail
+                title={t.books.moreBy.replace("{author}", book.author)}
+                books={moreBy}
+                onPressBook={openBook}
+                onSeeAll={openAuthor}
+                seeAllLabel={t.common.seeAll}
+              />
+            </View>
+          )}
+
+          {/* -------- comments -------- */}
+          <View style={[styles.body, styles.section]}>
+            <CommentsSection bookId={bookId} />
+          </View>
+        </KeyboardFormScrollView>
+        <GlassScrollFeed scrollRef={scrollRef} scrollY={glass.scrollY} />
       </GlassTarget>
 
       <GlassBarBackground scrollY={glass.scrollY} height={glass.barHeight} blurTarget={glass.blurTarget} />
@@ -701,7 +694,6 @@ function ChapterRowSkeleton() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  flex: { flex: 1 },
   /* hero */
   hero: { zIndex: 2, paddingBottom: FAB_DROP },
   heroArt: {

@@ -12,7 +12,6 @@ import {
   type ViewStyle,
 } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
-import { useScrollIntoView } from "@/hooks/useKeyboardLift";
 import { COMPONENT_COPY } from "@/lottery/components/copy";
 import { LtText } from "@/lottery/components/LtText";
 import type { NumberWindowState } from "@/lottery/components/NumberWindow";
@@ -110,11 +109,6 @@ const PILL_PAD_X = 0.7;
 const PILL_LINE = 1.2;
 /** What the ghosts print where the purchase will print the digits. */
 const GHOST_RUN = "––––––";
-/**
- * A beat after focus or a complete number, so the ring and the help line have
- * laid out before the page is asked to lift (AuthField's beat).
- */
-const LIFT_DELAY_MS = 80;
 
 /**
  * YOUR NUMBER, ON THE TICKET (Draw.dc.html, owner 22 Oct 2026: "combine your
@@ -147,11 +141,8 @@ const LIFT_DELAY_MS = 80;
  * dashes never move; nothing moves or eases under reduced motion. Each
  * change is read out digit by digit: "Your number: 3 7 2. 3 of 6 digits".
  *
- * On focus, and again once all six digits are in (the help line turns from
- * "N of 6" to checking / ready / held, and can take a second line), the
- * ticket asks the page to bring it into view (useScrollIntoView): on Draw
- * the page lifts the whole number block above the buy bar riding on the
- * keyboard, so Add is never under the bar.
+ * Keeping the slot above the keyboard is the page's job
+ * (KeyboardFormScrollView), like every other field's.
  */
 export const TicketInput = memo(function TicketInput({
   draw,
@@ -178,17 +169,6 @@ export const TicketInput = memo(function TicketInput({
   const { before, landedFrom } = useLandedDigits(digits);
   // Speak each change — never on mount. The help line is the caller's, for this same value.
   useAnnounceDigits({ digits, enabled: true, help, emptySpoken });
-
-  // Focus, a complete number, and the help line changing under one (checking → ready / held can add a line
-  // and push the Add row down): the page is asked to bring the ticket's block into view, a beat later.
-  const scrollIntoView = useScrollIntoView();
-  const complete = digits.length === 6;
-  const completeHelp = complete ? help?.text : undefined;
-  useEffect(() => {
-    if (!focused) return;
-    const timer = setTimeout(scrollIntoView, LIFT_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [focused, complete, completeHelp, scrollIntoView]);
 
   // The one input: the caller's ref and this component's own (the paper focuses it).
   const own = useRef<TextInputInstance>(null);
@@ -516,8 +496,11 @@ const styles = StyleSheet.create({
     color: "transparent",
     backgroundColor: "transparent",
     fontSize: 16,
+    // Never seen (the text is transparent), but the page goes by the text's
+    // place to keep it above the keyboard: at the box's foot, the whole box is.
+    textAlignVertical: "bottom",
   },
-  /** Android: see-through, so its own text can never show over the ticket's digits. */
-  inputAndroid: { opacity: 0 },
+  /** Android: see-through, so its own text can never show over the ticket's digits. Not 0: TalkBack skips such a view. */
+  inputAndroid: { opacity: 0.01 },
   help: { marginTop: 10, minHeight: 32 },
 });

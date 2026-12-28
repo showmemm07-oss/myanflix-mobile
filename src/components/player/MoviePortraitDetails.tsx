@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 // Deep import, not the "@expo/vector-icons" root: that barrel statically
 // require()s all 15 icon sets, bundling 19 TTFs (4 MB). Don't "tidy" it back.
@@ -12,8 +12,8 @@ import { Chip } from "@/components/common/Chip";
 import { Synopsis } from "@/components/detail/Synopsis";
 import { InfoGrid } from "@/components/detail/InfoGrid";
 import { MovieRow } from "@/components/movie/MovieRow";
-import { CommentsSection } from "@/components/comments/CommentsSection";
-import { KeyboardLiftScrollView } from "@/components/common/KeyboardLiftScrollView";
+import { COMMENT_ROOM, CommentsSection } from "@/components/comments/CommentsSection";
+import { KeyboardFormScrollView } from "@/components/common/KeyboardFormScrollView";
 import { AGE_RATING_LABELS } from "@/utils/ageRating";
 import { useLanguage } from "@/localization/LanguageProvider";
 import { formatDuration } from "@/utils/format";
@@ -111,123 +111,112 @@ export const MoviePortraitDetails = memo(function MoviePortraitDetails({
   if (movie.language) facts.push({ label: t.movie.language, value: movie.language });
 
   return (
-    /* The comment composer at the foot of this column is the only text input
-       on the player — on iOS nothing lifts it clear of the keyboard without
-       this, and Player.tsx has no KeyboardAvoidingView of its own. Wrapped
-       HERE rather than around the whole screen so only this column pads
-       itself: the video stage above is a fixed-aspect sibling and does not
-       shrink. Android resizes the window itself (adjustResize, Expo's default
-       softwareKeyboardLayoutMode), so it takes no behavior, same as
-       MovieDetails and AuthScreenShell. */
-    <KeyboardAvoidingView style={styles.scroll} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <KeyboardLiftScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: bottomInset + theme.spacing.xl }}
-        showsVerticalScrollIndicator={false}
-        // Without this the first tap on "Post" only dismisses the keyboard.
-        keyboardShouldPersistTaps="handled"
-      >
-        <FadeInView from="bottom" style={styles.column}>
-          <ThemedText variant="title" accessibilityRole="header">
-            {movie.title}
-          </ThemedText>
+    <KeyboardFormScrollView
+      ref={scrollRef}
+      style={styles.scroll}
+      contentContainerStyle={{ paddingBottom: bottomInset + theme.spacing.xl }}
+      showsVerticalScrollIndicator={false}
+      fieldRoom={COMMENT_ROOM}
+    >
+      <FadeInView from="bottom" style={styles.column}>
+        <ThemedText variant="title" accessibilityRole="header">
+          {movie.title}
+        </ThemedText>
 
-          <View style={styles.meta} accessible accessibilityRole="text" accessibilityLabel={metaA11yLabel}>
-            {ratingText && (
-              <View style={styles.rating}>
-                <Ionicons name="star" size={13} color={theme.colors.premium} />
-                <ThemedText variant="caption" weight="extrabold" tabular color={theme.colors.premium}>
-                  {ratingText}
+        <View style={styles.meta} accessible accessibilityRole="text" accessibilityLabel={metaA11yLabel}>
+          {ratingText && (
+            <View style={styles.rating}>
+              <Ionicons name="star" size={13} color={theme.colors.premium} />
+              <ThemedText variant="caption" weight="extrabold" tabular color={theme.colors.premium}>
+                {ratingText}
+              </ThemedText>
+            </View>
+          )}
+          {metaParts.map((part, index) => (
+            <View key={`${index}-${part}`} style={styles.metaItem}>
+              {index > 0 ? (
+                <ThemedText
+                  variant="caption"
+                  color={theme.colors.textDecor}
+                  importantForAccessibility="no"
+                  accessibilityElementsHidden
+                >
+                  ·
                 </ThemedText>
-              </View>
-            )}
-            {metaParts.map((part, index) => (
-              <View key={`${index}-${part}`} style={styles.metaItem}>
-                {index > 0 ? (
-                  <ThemedText
-                    variant="caption"
-                    color={theme.colors.textDecor}
-                    importantForAccessibility="no"
-                    accessibilityElementsHidden
-                  >
-                    ·
-                  </ThemedText>
-                ) : null}
-                <ThemedText variant="caption" tabular color={theme.colors.textMuted}>
-                  {part}
-                </ThemedText>
-              </View>
+              ) : null}
+              <ThemedText variant="caption" tabular color={theme.colors.textMuted}>
+                {part}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+
+        {/* The same two controls as MovieDetails' action row, minus Play —
+            the film is already playing. */}
+        <View style={styles.actions}>
+          <PressableScale
+            onPress={onToggleFavorite}
+            accessibilityLabel={isFavorite ? t.movie.removeFromFavorites : t.movie.addToFavorites}
+            style={styles.action}
+          >
+            <Ionicons
+              name={isFavorite ? "heart" : "heart-outline"}
+              size={20}
+              color={isFavorite ? theme.colors.primary : theme.colors.text}
+            />
+            <ThemedText weight="bold" style={styles.actionLabel}>
+              {isFavorite ? t.movie.removeFromFavorites : t.movie.addToFavorites}
+            </ThemedText>
+          </PressableScale>
+          <PressableScale onPress={onShare} accessibilityLabel={t.movie.share} style={styles.action}>
+            <Ionicons name="share-outline" size={20} color={theme.colors.text} />
+            <ThemedText weight="bold" style={styles.actionLabel}>
+              {t.movie.share}
+            </ThemedText>
+          </PressableScale>
+        </View>
+
+        {/* Plain labels, on purpose: CategoryDetail is not reached from the
+            player (AREA-NOTES), and a chip that looks tappable and goes
+            nowhere is worse than one that does not invite the tap. */}
+        {movie.categories.length > 0 && (
+          <View style={styles.chips}>
+            {movie.categories.map((category) => (
+              <Chip key={category.id} label={category.name} tone="neutral" labelLines={2} />
             ))}
           </View>
+        )}
 
-          {/* The same two controls as MovieDetails' action row, minus Play —
-              the film is already playing. */}
-          <View style={styles.actions}>
-            <PressableScale
-              onPress={onToggleFavorite}
-              accessibilityLabel={isFavorite ? t.movie.removeFromFavorites : t.movie.addToFavorites}
-              style={styles.action}
-            >
-              <Ionicons
-                name={isFavorite ? "heart" : "heart-outline"}
-                size={20}
-                color={isFavorite ? theme.colors.primary : theme.colors.text}
-              />
-              <ThemedText weight="bold" style={styles.actionLabel}>
-                {isFavorite ? t.movie.removeFromFavorites : t.movie.addToFavorites}
-              </ThemedText>
-            </PressableScale>
-            <PressableScale onPress={onShare} accessibilityLabel={t.movie.share} style={styles.action}>
-              <Ionicons name="share-outline" size={20} color={theme.colors.text} />
-              <ThemedText weight="bold" style={styles.actionLabel}>
-                {t.movie.share}
-              </ThemedText>
-            </PressableScale>
-          </View>
+        <View style={styles.section}>
+          <Synopsis text={localizedDescription(movie, language)} title={t.movie.synopsis} collapsedLines={3} />
+        </View>
 
-          {/* Plain labels, on purpose: CategoryDetail is not reached from the
-              player (AREA-NOTES), and a chip that looks tappable and goes
-              nowhere is worse than one that does not invite the tap. */}
-          {movie.categories.length > 0 && (
-            <View style={styles.chips}>
-              {movie.categories.map((category) => (
-                <Chip key={category.id} label={category.name} tone="neutral" labelLines={2} />
-              ))}
-            </View>
-          )}
-
+        {facts.length > 0 && (
           <View style={styles.section}>
-            <Synopsis text={localizedDescription(movie, language)} title={t.movie.synopsis} collapsedLines={3} />
+            {/* The header's own 14pt bottom margin is the board's dt/dd offset. */}
+            <SectionHeader title={t.movie.details} inset={false} titleLines={2} />
+            <InfoGrid items={facts} variant="plain" />
           </View>
+        )}
+      </FadeInView>
 
-          {facts.length > 0 && (
-            <View style={styles.section}>
-              {/* The header's own 14pt bottom margin is the board's dt/dd offset. */}
-              <SectionHeader title={t.movie.details} inset={false} titleLines={2} />
-              <InfoGrid items={facts} variant="plain" />
-            </View>
-          )}
-        </FadeInView>
+      {/* Out at the screen edge: the rail carries its own leading inset and
+          the section header its own. Renders nothing while the list is empty. */}
+      <View style={styles.rail}>
+        <MovieRow title={t.player.recommended} movies={similarMovies} onPressMovie={onPlaySimilar} />
+      </View>
 
-        {/* Out at the screen edge: the rail carries its own leading inset and
-            the section header its own. Renders nothing while the list is empty. */}
-        <View style={styles.rail}>
-          <MovieRow title={t.player.recommended} movies={similarMovies} onPressMovie={onPlaySimilar} />
-        </View>
-
-        {/* The section carries its own horizontal padding. Keyed on the id
-            because a recommended title plays IN PLACE — without the key the
-            thread would keep the previous film's half-typed draft and open
-            reply box while its queries re-pointed at the new one. MovieDetails
-            never needs this: it is a fresh screen per movie. Only the id
-            crosses this line, a stable string, so the playback tick still
-            stops at this component. */}
-        <View style={styles.comments}>
-          <CommentsSection key={movie.id} movieId={movie.id} />
-        </View>
-      </KeyboardLiftScrollView>
-    </KeyboardAvoidingView>
+      {/* The section carries its own horizontal padding. Keyed on the id
+          because a recommended title plays IN PLACE — without the key the
+          thread would keep the previous film's half-typed draft and open
+          reply box while its queries re-pointed at the new one. MovieDetails
+          never needs this: it is a fresh screen per movie. Only the id
+          crosses this line, a stable string, so the playback tick still
+          stops at this component. */}
+      <View style={styles.comments}>
+        <CommentsSection key={movie.id} movieId={movie.id} />
+      </View>
+    </KeyboardFormScrollView>
   );
 });
 
