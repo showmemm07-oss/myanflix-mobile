@@ -18,15 +18,7 @@ export const withdrawalCodeService = {
     return withdrawalCodeApi.change(currentCode, newCode, confirm);
   },
 
-  requestReset() {
-    return withdrawalCodeApi.requestReset();
-  },
-
-  verifyReset(otpCode: string) {
-    return withdrawalCodeApi.verifyReset(otpCode);
-  },
-
-  confirmReset(resetToken: string, newCode: string, confirm: string) {
-    return withdrawalCodeApi.confirmReset(resetToken, newCode, confirm);
+  askSupport(contact: string) {
+    return withdrawalCodeApi.askSupport(contact);
   },
 };

@@ -1573,7 +1573,7 @@ export const en = {
   withdrawalCode: {
     /** The code pages' header (CreateCode / ConfirmCode / ChangeCode). */
     title: "Withdrawal code",
-    /** The forgot-code pages' header (ForgotCode). */
+    /** The header of the page "Forgot code?" opens. */
     forgotHeader: "Forgot code",
     createTitle: "Create your withdrawal code",
     createBody: "You'll enter it every time you withdraw. Keep it secret.",
@@ -1603,16 +1603,7 @@ export const en = {
     invalidFormat: "The code must be 6 digits.",
     alreadySet: "You already have a withdrawal code. Use Change code instead.",
     notSet: "Create a withdrawal code first.",
-    smsTitle: "Verify it's you",
-    /** {phone} is masked: "09 •••• ••• 471". */
-    smsBody: "We sent a 6-digit code by SMS to {phone}.",
-    smsWrong: "Wrong or expired code. Try again.",
-    smsTooMany: "Too many wrong tries. Send a new code.",
-    smsResendIn: "Send a new code in {n}s",
-    smsResend: "Send a new code",
-    verify: "Verify",
     newTitle: "Create a new code",
-    resetNewBody: "Your old code stops working. You'll use this one from now on.",
     currentTitle: "Enter your current code",
     currentBody: "Then you'll choose a new one.",
     changedTitle: "Code changed",
@@ -1620,16 +1611,19 @@ export const en = {
     /** The note under "Withdrawal requested" after a first code (CodeCreated "created"). */
     createdTitle: "Withdrawal code created",
     createdBody: "You'll need it every time you withdraw. You can change it in Profile.",
-    /** The same note after "Forgot code?" (CodeCreated "reset"); also Profile's forgot-code done page. */
-    resetTitle: "New withdrawal code saved",
-    resetBody: "Your old code no longer works. Use the new one from now on.",
-    noPhone: "Your account has no phone number to send a code to. Please contact support.",
-    smsPhoneInvalid: "Your phone number can't get SMS codes. Please contact support.",
-    resetExpired: "This step has expired. Please start again.",
     statusError: "Couldn't check your withdrawal code. Please try again.",
     checkError: "Couldn't check the code. Please try again.",
     saveError: "Couldn't save your code. Please try again.",
-    smsError: "Couldn't send the code. Please try again.",
+    /** What it sends: a request that staff accept or reject. */
+    askTitle: "Request a new code",
+    askBody: "We check every request. If we accept it, you can make a new code.",
+    contactLabel: "How can we reach you? (optional)",
+    contactPlaceholder: "Phone, Viber or Telegram",
+    sendRequest: "Send request",
+    askError: "Couldn't send your request. Please try again.",
+    askedTitle: "Request sent",
+    askedBody:
+      "You asked on {date}. We may contact you to check that it's really you. You'll get a notification when we accept or reject your request.",
     /** Profile > Account. */
     profileRow: "Withdrawal code",
     profileCreate: "Create code",

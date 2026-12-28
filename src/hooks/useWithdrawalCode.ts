@@ -113,26 +113,11 @@ export function useChangeWithdrawalCode() {
   });
 }
 
-export function useRequestWithdrawalCodeReset() {
-  return useMutation({
-    mutationFn: () => withdrawalCodeService.requestReset(),
-  });
-}
-
-export function useVerifyWithdrawalCodeReset() {
-  return useMutation({
-    ...FORGET_AT_ONCE,
-    mutationFn: (otpCode: string) => withdrawalCodeService.verifyReset(otpCode),
-  });
-}
-
-/** Sets the new code; the server also clears the lock and the wrong-try count. */
-export function useConfirmWithdrawalCodeReset() {
+/** "Forgot code?": asks staff for a new code. */
+export function useAskWithdrawalCodeSupport() {
   const queryClient = useQueryClient();
   return useMutation({
-    ...FORGET_AT_ONCE,
-    mutationFn: ({ resetToken, newCode, confirm }: { resetToken: string; newCode: string; confirm: string }) =>
-      withdrawalCodeService.confirmReset(resetToken, newCode, confirm),
+    mutationFn: (contact: string) => withdrawalCodeService.askSupport(contact),
     onSuccess: storeStatus(queryClient),
     onError: (err) => refreshStatusAfterCodedError(queryClient, err),
   });

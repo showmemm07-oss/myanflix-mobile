@@ -35,8 +35,8 @@ import { SubmittedSummary } from "@/components/wallet/SubmittedSummary";
 import { CodeNote } from "@/components/withdrawal-code/CodeNote";
 import { CreateCodeFlow } from "@/components/withdrawal-code/CreateCodeFlow";
 import { EnterCodeSheet } from "@/components/withdrawal-code/EnterCodeSheet";
-import { ForgotCodeFlow } from "@/components/withdrawal-code/ForgotCodeFlow";
-import { useResetSms, useSingleFlight } from "@/components/withdrawal-code/useCodeEntry";
+import { ForgotCodePage } from "@/components/withdrawal-code/ForgotCodePage";
+import { useSingleFlight } from "@/components/withdrawal-code/useCodeEntry";
 import { lockEnd } from "@/components/withdrawal-code/codeRules";
 import {
   failureText,
@@ -47,7 +47,6 @@ import {
 import { useCreateWithdrawal } from "@/hooks/useWithdrawals";
 import { WITHDRAWAL_CODE_STATUS_KEY, useFetchWithdrawalCodeStatus } from "@/hooks/useWithdrawalCode";
 import { hasPendingWithdrawal } from "@/api/walletIntent";
-import { useAuth } from "@/hooks/useAuth";
 import { useFinanceSettings } from "@/hooks/useFinanceSettings";
 import { usePaymentAccountTypes } from "@/hooks/usePaymentAccounts";
 import { useWallet } from "@/hooks/useWallet";
@@ -79,7 +78,7 @@ const announce = (message: string) => AccessibilityInfo.announceForAccessibility
 
 /**
  * The withdrawal-code pages that can replace the two steps (the code's own
- * header and keypad): the first code (A1–A2), or "Forgot code?" (C1–C3).
+ * header): the first code (A1–A2), or "Forgot code?".
  * The code entry for an account that has one is a sheet OVER step 2 instead.
  */
 type CodePages = "create" | "forgot" | null;
@@ -107,7 +106,8 @@ const laterLock = (a: number | null, b: number | null) => (a === null ? b : b ==
  * before, then reads the code status fresh: an account without a code
  * creates one on two full-height pages (Create, then Enter it again) whose
  * last button sends the withdrawal; an account with one gets the "Enter your
- * withdrawal code" sheet over step 2, with "Forgot code?" for an SMS reset.
+ * withdrawal code" sheet over step 2, with "Forgot code?" to ask staff for a
+ * new one.
  * The server judges every code; this flow never keeps one past the request
  * it rides on. A refusal about the code stays on the code screen; any other
  * answer comes back to step 2's error line exactly as before.
@@ -127,10 +127,8 @@ export function WithdrawSheet({ visible, onClose }: Props) {
     refetch: refetchTypes,
   } = usePaymentAccountTypes();
   const { data: wallet } = useWallet();
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const fetchCodeStatus = useFetchWithdrawalCodeStatus();
-  const resetSms = useResetSms();
   const [amount, setAmount] = useState(DEFAULT_AMOUNT);
   const [accountType, setAccountType] = useState<string | null>(null);
   const [accountName, setAccountName] = useState("");
@@ -156,10 +154,10 @@ export function WithdrawSheet({ visible, onClose }: Props) {
   const [checkingCode, setCheckingCode] = useState(false);
   /**
    * The withdrawal that succeeded also made the code — the success pane says
-   * so (CodeCreated "created" / "reset"). Set with the success itself, so a
-   * later withdrawal through the Enter sheet never inherits it.
+   * so (CodeCreated). Set with the success itself, so a later withdrawal
+   * through the Enter sheet never inherits it.
    */
-  const [codeNote, setCodeNote] = useState<"created" | "reset" | null>(null);
+  const [codeCreated, setCodeCreated] = useState(false);
   /**
    * The lock the last LOCKED answer reported since the last fresh status
    * read. Back from "Forgot code?" the Enter sheet takes the later of this
@@ -227,10 +225,8 @@ export function WithdrawSheet({ visible, onClose }: Props) {
     setEnterOpen(false);
     setEnterLockedUntil(null);
     setCheckingCode(false);
-    setCodeNote(null);
+    setCodeCreated(false);
     lastLockRef.current = null;
-    // A verified "Forgot code?" SMS and its reset token go with the withdrawal.
-    resetSms.forget();
     sessionRef.current += 1;
   };
 
@@ -246,6 +242,10 @@ export function WithdrawSheet({ visible, onClose }: Props) {
       codeBackRef.current();
       return;
     }
+    closeWithdrawal();
+  };
+
+  const closeWithdrawal = () => {
     onClose();
     // Wait for the sheet's own close animation before resetting, so the
     // form doesn't visibly snap back to defaults while still sliding away.
@@ -343,13 +343,10 @@ export function WithdrawSheet({ visible, onClose }: Props) {
    * has taken over: the success pane, "Create code" if the account turns out
    * to have none, or step 2's error line for every other answer (a server
    * amount check, no connection…), which reads exactly as it did before.
-   * `note`: this withdrawal rides on a code just made ("created") or just
-   * reset ("reset"); the success pane says so.
+   * `created`: this withdrawal rides on a code just made; the success pane
+   * says so.
    */
-  const submitWithCode = async (
-    code: string,
-    note: "created" | "reset" | null = null,
-  ): Promise<CodeFailure | null> => {
+  const submitWithCode = async (code: string, created = false): Promise<CodeFailure | null> => {
     if (!accountType || sendingRef.current) return null;
     sendingRef.current = true;
     try {
@@ -362,7 +359,7 @@ export function WithdrawSheet({ visible, onClose }: Props) {
         withdrawalCode: code,
       });
       setSubmitted({ amount: numericAmount, account: `${accountType} — ${accountName.trim()}` });
-      setCodeNote(note);
+      setCodeCreated(created);
       setEnterOpen(false);
       setCodePages(null);
       setSucceeded(true);
@@ -393,18 +390,13 @@ export function WithdrawSheet({ visible, onClose }: Props) {
     }
   };
 
-  /** "Forgot code?" — the SMS goes first; the pages open once it is on its way. */
-  const handleForgot = async (): Promise<string | null> => {
-    const problem = await resetSms.send({ reuseRecent: true });
-    if (problem) return problem;
+  const openForgot = () => {
     setEnterOpen(false);
     setCodePages("forgot");
-    announcePage(1, 3, t.withdrawalCode.smsTitle);
-    return null;
   };
 
   /**
-   * Back from the forgot pages: the code sheet over step 2 again, still
+   * Back from the forgot page: the code sheet over step 2 again, still
    * locked if the server last said so (the cached status, which a LOCKED
    * answer updates, or that answer's own lock). A lock that has run out
    * meanwhile simply opens the keys.
@@ -623,10 +615,8 @@ export function WithdrawSheet({ visible, onClose }: Props) {
                 </View>
               ) : null}
               {/* CodeCreated: the note when this withdrawal also made the code. */}
-              {codeNote === "created" ? (
+              {codeCreated ? (
                 <CodeNote title={t.withdrawalCode.createdTitle} body={t.withdrawalCode.createdBody} />
-              ) : codeNote === "reset" ? (
-                <CodeNote title={t.withdrawalCode.resetTitle} body={t.withdrawalCode.resetBody} />
               ) : null}
             </View>
           </ScrollView>
@@ -639,22 +629,15 @@ export function WithdrawSheet({ visible, onClose }: Props) {
           finishLabel={t.wallet.withdrawSubmit}
           finishVariant="primary"
           onLeave={() => setCodePages(null)}
-          onCreated={(code) => submitWithCode(code, "created")}
+          onCreated={(code) => submitWithCode(code, true)}
           onAlreadySet={() => openEnterCode(null)}
           backRef={codeBackRef}
         />
       ) : codePages === "forgot" ? (
-        <ForgotCodeFlow
-          phone={user?.phone}
-          sms={resetSms}
-          finishLabel={t.wallet.withdrawSubmit}
-          finishVariant="primary"
-          onLeave={leaveForgot}
-          onReset={(code) => {
-            // The reset cleared the lock.
-            lastLockRef.current = null;
-            return submitWithCode(code, "reset");
-          }}
+        <ForgotCodePage
+          onBack={leaveForgot}
+          onDone={closeWithdrawal}
+          onNotSet={openCreateCode}
           backRef={codeBackRef}
         />
       ) : (
@@ -708,8 +691,7 @@ export function WithdrawSheet({ visible, onClose }: Props) {
         initialLockedUntil={enterLockedUntil}
         onSubmit={(code) => submitWithCode(code)}
         submitting={createWithdrawal.isPending}
-        onForgot={handleForgot}
-        forgotBusy={resetSms.sending}
+        onForgot={openForgot}
       />
     </BottomSheet>
   );

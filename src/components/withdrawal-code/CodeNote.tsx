@@ -13,11 +13,10 @@ const RISE = FadeInDown.delay(180)
 
 /**
  * The note under "Withdrawal requested" when this withdrawal also made the
- * code (CodeCreated.dc.html): "Withdrawal code created" after a first code,
- * "New withdrawal code saved" after "Forgot code?". A shield-and-tick disc,
- * the title in 15/22 ExtraBold and one line of 13/19, on the panel fill. It
- * rises in just after the success tick, or is simply there under reduce
- * motion. A screen reader hears it as one status.
+ * code (CodeCreated.dc.html): a shield-and-tick disc, the title in 15/22
+ * ExtraBold and one line of 13/19, on the panel fill. It rises in just after
+ * the success tick, or is simply there under reduce motion. A screen reader
+ * hears it as one status.
  */
 export function CodeNote({ title, body }: { title: string; body: string }) {
   const reduceMotion = useReducedMotion();

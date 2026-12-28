@@ -1,5 +1,5 @@
 import type { TranslationShape } from "@/localization/translations";
-import { ApiError, isSmsUnavailable } from "@/utils/errors";
+import { ApiError } from "@/utils/errors";
 import { WITHDRAWAL_CODE_ERROR as E } from "@/types/withdrawal-code";
 import { lockEnd, lockedMessage, wrongMessage } from "@/components/withdrawal-code/codeRules";
 
@@ -16,11 +16,7 @@ export type CodeFailure =
   | { kind: "invalidFormat" }
   | { kind: "tooEasy" }
   | { kind: "mismatch" }
-  | { kind: "same" }
-  | { kind: "noPhone" }
-  | { kind: "smsInvalid" }
-  | { kind: "smsTooMany" }
-  | { kind: "resetExpired" };
+  | { kind: "same" };
 
 /**
  * "Wrong code. 4 tries left." — the count from the body, else from the
@@ -55,41 +51,20 @@ export function readCodeFailure(err: unknown): CodeFailure | null {
       return { kind: "mismatch" };
     case E.SAME:
       return { kind: "same" };
-    case E.RESET_NO_PHONE:
-      return { kind: "noPhone" };
-    case E.RESET_SMS_INVALID:
-      return { kind: "smsInvalid" };
-    case E.RESET_SMS_TOO_MANY:
-      return { kind: "smsTooMany" };
-    case E.RESET_EXPIRED:
-      return { kind: "resetExpired" };
     default:
       return null;
   }
 }
 
 /**
- * The 409 OtpService answers inside the 60-second resend wait — a reset code
- * for this account went out less than a minute ago, so it is still good.
- */
-export function isResendWait(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 409 && /wait before requesting/i.test(err.message);
-}
-
-/**
  * Everything that is not a coded refusal, in the user's language: no
- * connection, the request throttle, and the SMS system's own answers (the
- * same ones the sign-in and forgot-password screens translate). Anything
- * else gets the caller's fallback — a raw server sentence is never shown.
+ * connection and the request throttle. Anything else gets the caller's
+ * fallback — a raw server sentence is never shown.
  */
 export function plainErrorMessage(err: unknown, t: TranslationShape, fallback: string): string {
   if (!(err instanceof ApiError)) return fallback;
   if (err.status === 0) return t.common.networkError;
   if (err.status === 429) return t.auth.forgotPassword.rateLimited;
-  if (isSmsUnavailable(err)) return t.auth.otp.smsUnavailable;
-  if (isResendWait(err)) return t.auth.otp.waitForCode;
-  if (/too many code requests/i.test(err.message)) return t.auth.otp.tooManyCodes;
-  if (/valid myanmar phone/i.test(err.message)) return t.withdrawalCode.smsPhoneInvalid;
   return fallback;
 }
 
@@ -115,13 +90,5 @@ export function failureText(failure: CodeFailure, t: TranslationShape): string {
       return w.mismatch;
     case "same":
       return w.same;
-    case "noPhone":
-      return w.noPhone;
-    case "smsInvalid":
-      return w.smsWrong;
-    case "smsTooMany":
-      return w.smsTooMany;
-    case "resetExpired":
-      return w.resetExpired;
   }
 }

@@ -3,7 +3,7 @@ import type { TranslationShape } from "@/localization/translations";
 
 /**
  * The withdrawal code's client-side rules — the approved design's own checks
- * (CreateCode / ChangeCode / ForgotCode .dc.html), repeated by the server
+ * (CreateCode / ChangeCode .dc.html), repeated by the server
  * (backend withdrawal-code.rules.ts), whose verdict is the one that counts.
  * These only spare the user a round trip for a code that cannot pass.
  */
@@ -23,19 +23,6 @@ export function isTooEasyCode(code: string): boolean {
   if (/^(\d)\1{5}$/.test(code)) return true;
   if ("01234567890".includes(code) || "09876543210".includes(code)) return true;
   return /^(\d\d)\1\1$/.test(code) || /^(\d\d\d)\1$/.test(code);
-}
-
-/**
- * The account phone as the SMS step shows it: "09 •••• ••• 471". The
- * stored form is "+959…" (backend normalizePhone); only the local "09" and
- * the last three digits are shown, and the middle never says how long the
- * number is.
- */
-export function maskPhone(phone: string | null | undefined): string {
-  const digits = (phone ?? "").replace(/\D/g, "");
-  if (digits.length < 5) return "09 •••• •••";
-  const local = digits.startsWith("95") ? `0${digits.slice(2)}` : digits;
-  return `${local.slice(0, 2)} •••• ••• ${local.slice(-3)}`;
 }
 
 /** Minutes until a lock opens, rounded up, 1..15 — the server's own rounding. */

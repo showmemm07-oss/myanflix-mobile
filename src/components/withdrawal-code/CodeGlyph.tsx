@@ -11,13 +11,10 @@ export type CodeGlyphName =
   | "shieldLock"
   | "shieldCheck"
   | "timer"
-  | "sms"
   | "backspace"
   | "alert"
   | "check"
-  | "startOver"
-  | "resend"
-  | "clock";
+  | "startOver";
 
 interface Props {
   name: CodeGlyphName;
@@ -31,13 +28,10 @@ const DEFAULT_STROKE: Record<CodeGlyphName, number> = {
   shieldLock: 2,
   shieldCheck: 2,
   timer: 2,
-  sms: 2,
   backspace: 1.9,
   alert: 2.2,
   check: 2.4,
   startOver: 2.2,
-  resend: 2.2,
-  clock: 2.2,
 };
 
 const SHIELD = "M12 3.5l7 2.8v5.2c0 4.4-3 7.9-7 9-4-1.1-7-4.6-7-9V6.3z";
@@ -72,12 +66,6 @@ export function CodeGlyph({ name, size, color, strokeWidth }: Props) {
           <Path d="M9.5 2.5h5" {...stroke} />
         </>
       ) : null}
-      {name === "sms" ? (
-        <>
-          <Path d="M5 18.5V7.5A2.5 2.5 0 0 1 7.5 5h9A2.5 2.5 0 0 1 19 7.5v6a2.5 2.5 0 0 1-2.5 2.5H9.5z" {...stroke} />
-          <Path d="M9 10.5h.01M12 10.5h.01M15 10.5h.01" {...stroke} />
-        </>
-      ) : null}
       {name === "backspace" ? (
         <>
           <Path d="M9 5.5h10A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3.5 12z" {...stroke} />
@@ -95,18 +83,6 @@ export function CodeGlyph({ name, size, color, strokeWidth }: Props) {
         <>
           <Path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" {...stroke} />
           <Path d="M4.5 4.5v4h4" {...stroke} />
-        </>
-      ) : null}
-      {name === "resend" ? (
-        <>
-          <Path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" {...stroke} />
-          <Path d="M19.5 4.5v4h-4" {...stroke} />
-        </>
-      ) : null}
-      {name === "clock" ? (
-        <>
-          <Circle cx={12} cy={12} r={8.5} {...stroke} />
-          <Path d="M12 7.5V12l3 2" {...stroke} />
         </>
       ) : null}
     </Svg>

@@ -12,21 +12,8 @@ export interface WithdrawalCodeStatus {
   /** 0..5 — 0 while locked, 5 when there is no code yet. */
   triesLeft: number;
   maxTries: number;
-  /** False when the account has no phone, so "Forgot code?" cannot text one. */
-  canResetBySms: boolean;
-}
-
-/** POST /users/me/withdrawal-code/reset/request. */
-export interface WithdrawalCodeResetRequested {
-  sent: boolean;
-  resendAfterSeconds: number;
-  expiresInSeconds: number;
-}
-
-/** POST /users/me/withdrawal-code/reset/verify — a single-use 10-minute token for reset/confirm. */
-export interface WithdrawalCodeResetVerified {
-  resetToken: string;
-  expiresInSeconds: number;
+  /** ISO time the customer asked staff for a new code; null when no request waits. */
+  supportAskedAt: string | null;
 }
 
 /** The stable `code` of every withdrawal-code refusal (backend withdrawal-code.errors.ts). */
@@ -40,8 +27,4 @@ export const WITHDRAWAL_CODE_ERROR = {
   TOO_EASY: "WITHDRAWAL_CODE_TOO_EASY",
   MISMATCH: "WITHDRAWAL_CODE_MISMATCH",
   SAME: "WITHDRAWAL_CODE_SAME",
-  RESET_NO_PHONE: "WITHDRAWAL_CODE_RESET_NO_PHONE",
-  RESET_SMS_INVALID: "WITHDRAWAL_CODE_RESET_SMS_INVALID",
-  RESET_SMS_TOO_MANY: "WITHDRAWAL_CODE_RESET_SMS_TOO_MANY",
-  RESET_EXPIRED: "WITHDRAWAL_CODE_RESET_EXPIRED",
 } as const;

@@ -38,6 +38,11 @@ export function dayLabel(value: string, language: Language, words: { today: stri
   return format(date, PATTERNS[language].day);
 }
 
+export function dateLabel(value: string, language: Language): string {
+  const date = parse(value);
+  return date ? format(date, PATTERNS[language].day) : "";
+}
+
 export function timeLabel(value: string, language: Language): string {
   const date = parse(value);
   return date ? format(date, PATTERNS[language].time) : "";

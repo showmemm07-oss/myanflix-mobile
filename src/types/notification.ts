@@ -9,6 +9,8 @@ export type NotificationType =
   | "DEPOSIT_REJECTED"
   | "WITHDRAWAL_APPROVED"
   | "WITHDRAWAL_REJECTED"
+  | "WITHDRAWAL_CODE_RESET"
+  | "WITHDRAWAL_CODE_REQUEST_CLOSED"
   | "BALANCE_ADJUSTED";
 
 export interface AppNotification {

@@ -48,6 +48,8 @@ const TYPE_ICONS: Record<NotificationType, keyof typeof Ionicons.glyphMap> = {
   DEPOSIT_REJECTED: "close-circle-outline",
   WITHDRAWAL_APPROVED: "arrow-up-circle-outline",
   WITHDRAWAL_REJECTED: "close-circle-outline",
+  WITHDRAWAL_CODE_RESET: "key-outline",
+  WITHDRAWAL_CODE_REQUEST_CLOSED: "close-circle-outline",
   BALANCE_ADJUSTED: "wallet-outline",
 };
 
@@ -68,6 +70,8 @@ const TYPE_TONES: Record<NotificationType, string> = {
   DEPOSIT_REJECTED: theme.colors.danger,
   WITHDRAWAL_APPROVED: theme.colors.finance,
   WITHDRAWAL_REJECTED: theme.colors.danger,
+  WITHDRAWAL_CODE_RESET: theme.colors.info,
+  WITHDRAWAL_CODE_REQUEST_CLOSED: theme.colors.danger,
   BALANCE_ADJUSTED: theme.colors.warning,
 };
 
@@ -207,7 +211,7 @@ export function NotificationsScreen({ navigation }: Props) {
               </ThemedText>
               {!item.isRead && <View style={styles.dot} />}
             </View>
-            <ThemedText variant="muted" color={theme.colors.textMuted} numberOfLines={2} style={styles.message}>
+            <ThemedText variant="muted" color={theme.colors.textMuted} style={styles.message}>
               {item.message}
             </ThemedText>
             <ThemedText variant="cardMeta" tabular style={styles.date}>

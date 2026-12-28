@@ -23,7 +23,7 @@ export const KEYPAD_MAX_WIDTH = 420;
 export interface CodeLayout {
   /** One key's height: the board's 72pt, less on shorter phones. */
   keyHeight: number;
-  /** Leave the icon disc out (short phones, large text). */
+  /** Leave the icon disc out and set the lines closer together (short phones, large text). */
   compact: boolean;
   /** Too short to pin the keypad: it scrolls with the rest of the page. */
   short: boolean;

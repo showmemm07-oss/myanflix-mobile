@@ -1,10 +1,6 @@
 import { apiClient } from "@/api/client";
 import type { RequestSignalOptions } from "@/types/api";
-import type {
-  WithdrawalCodeResetRequested,
-  WithdrawalCodeResetVerified,
-  WithdrawalCodeStatus,
-} from "@/types/withdrawal-code";
+import type { WithdrawalCodeStatus } from "@/types/withdrawal-code";
 
 const BASE = "/users/me/withdrawal-code";
 
@@ -33,17 +29,8 @@ export const withdrawalCodeApi = {
     return apiClient.put<WithdrawalCodeStatus>(BASE, { currentCode, newCode, confirm });
   },
 
-  /** "Forgot code?": texts "MyanFlix: 482 913" to the account phone. */
-  requestReset() {
-    return apiClient.post<WithdrawalCodeResetRequested>(`${BASE}/reset/request`, {});
-  },
-
-  /** Spends the SMS code and returns the token reset/confirm needs. */
-  verifyReset(otpCode: string) {
-    return apiClient.post<WithdrawalCodeResetVerified>(`${BASE}/reset/verify`, { otpCode });
-  },
-
-  confirmReset(resetToken: string, newCode: string, confirm: string) {
-    return apiClient.post<WithdrawalCodeStatus>(`${BASE}/reset/confirm`, { resetToken, newCode, confirm });
+  /** "Forgot code?": asks staff for a new code. Asking again keeps the first request. */
+  askSupport(contact: string) {
+    return apiClient.post<WithdrawalCodeStatus>(`${BASE}/ask-support`, { contact });
   },
 };

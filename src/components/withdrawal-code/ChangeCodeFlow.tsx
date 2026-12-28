@@ -21,9 +21,8 @@ interface Props {
   initialLockedUntil: number | null;
   /** Back from the first page — closes the sheet. */
   onLeave: () => void;
-  /** "Forgot code?": the host sends the SMS and opens the forgot-code pages; resolves with a message when it could not. */
-  onForgot: () => Promise<string | null>;
-  forgotBusy: boolean;
+  /** "Forgot code?": the host opens the page that asks staff for a new code. */
+  onForgot: () => void;
   /** Saved: the host shows "Code changed". */
   onChanged: () => void;
   /** The account has no code after all: the host switches to "Create code". */
@@ -42,7 +41,6 @@ export function ChangeCodeFlow({
   initialLockedUntil,
   onLeave,
   onForgot,
-  forgotBusy,
   onChanged,
   onNotSet,
   backRef,
@@ -68,7 +66,7 @@ export function ChangeCodeFlow({
     if (lockedUntil !== null && lockedUntil <= now) setLockedUntil(null);
   }, [lockedUntil, now]);
 
-  const busy = verify.isPending || submitting || forgotBusy;
+  const busy = verify.isPending || submitting;
   const stepNumber = stage === "current" ? 1 : steps.phase === "new" ? 2 : 3;
   const title = stage === "current" ? w.currentTitle : steps.phase === "new" ? w.newTitle : w.confirmTitle;
   const stepLabel = (n: number, pageTitle: string) =>
@@ -125,12 +123,6 @@ export function ChangeCodeFlow({
     setStage("code");
     steps.startOver();
     announcePolite(stepLabel(2, w.newTitle));
-  };
-
-  const forgot = async () => {
-    if (busy) return;
-    const problem = await onForgot();
-    if (problem) current.report(problem);
   };
 
   const save = async () => {
@@ -215,16 +207,7 @@ export function ChangeCodeFlow({
           shakeKey={current.shakeKey}
           countLabel={digitsEnteredLabel(t, current.value.length)}
           status={status}
-          link={
-            <CodeLink
-              title={w.forgot}
-              onPress={() => {
-                void once(forgot);
-              }}
-              busy={forgotBusy}
-              disabled={verify.isPending || submitting}
-            />
-          }
+          link={<CodeLink title={w.forgot} onPress={onForgot} disabled={busy} />}
         />
       </CodePage>
     );

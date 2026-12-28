@@ -5,6 +5,7 @@ import { Rise } from "@/components/auth/AuthParts";
 import { CodeDisc, CodeStatusLine, type CodeStatus } from "@/components/withdrawal-code/CodeParts";
 import { CodeDots, type CodeDotsTone } from "@/components/withdrawal-code/CodeDots";
 import type { CodeGlyphName } from "@/components/withdrawal-code/CodeGlyph";
+import { KEYPAD_MIN_HEIGHT } from "@/components/withdrawal-code/CodeKeypad";
 import { useCodeLayout } from "@/components/withdrawal-code/useCodeLayout";
 import { ROW_INSET, SHEET_BODY_MAX_WIDTH } from "@/hooks/useWalletLayout";
 import { theme } from "@/theme";
@@ -25,23 +26,23 @@ interface Props {
    * message up into view; where everything fits it does nothing.
    */
   revealKey?: unknown;
-  /** The dots (or SMS cells), the message line and the page's link. */
+  /** The dots, the message line and the page's link. */
   children: ReactNode;
   keypad: ReactNode;
-  /** The pinned button ("Next", "Submit Withdrawal", "Verify", "Save code"). */
+  /** The pinned button ("Next", "Submit Withdrawal", "Save code"). */
   action: ReactNode;
 }
 
 /**
- * A full-height withdrawal-code page (CreateCode / ConfirmCode / ForgotCode /
- * ChangeCode .dc.html): the header, then a centred block — the 56pt disc,
+ * A full-height withdrawal-code page (CreateCode / ConfirmCode / ChangeCode
+ * .dc.html): the header, then a centred block — the 56pt disc,
  * the 24/30 title, the 15/23 explanation, the dots and the line under them —
  * and the keypad with the button pinned at the bottom, 16pt apart.
  *
- * The block scrolls on its own when it outgrows the room above the keypad
- * (320pt phones, Burmese, text at 200%); the disc is left out on short
- * phones and at large text so the dots stay above the keypad. A phone on its
- * side scrolls the keypad with the page and pins only the button.
+ * When the block needs more room, the keys give way first, down to 44pt; past
+ * that it scrolls on its own (320pt phones, text at 200%). The disc is left
+ * out on short phones and at large text so the dots stay above the keypad. A
+ * phone on its side scrolls the keypad with the page and pins only the button.
  */
 export function CodePage({
   header,
@@ -103,30 +104,30 @@ export function CodePage({
           {short ? <View style={styles.keypadInline}>{keypad}</View> : null}
         </View>
       </ScrollView>
-      <View style={[styles.bottom, styles.column, short && styles.bottomShort]}>
-        {short ? null : keypad}
-        <View style={short ? null : styles.actionGap}>{action}</View>
-      </View>
+      {short ? null : <View style={[styles.keypad, styles.column]}>{keypad}</View>}
+      <View style={[styles.action, styles.column, short && styles.actionShort]}>{action}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { flex: 1 },
+  /** As tall as its block, more when there is room: `flex: 1` would never ask the keypad for any. */
+  scroll: { flexGrow: 1, flexShrink: 1 },
   /** The boards' `padding: 24px 16px 0`. */
   scrollContent: { paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md, paddingHorizontal: ROW_INSET },
-  scrollContentCompact: { paddingTop: theme.spacing.md },
+  scrollContentCompact: { paddingTop: 12, paddingBottom: theme.spacing.sm },
   column: { width: "100%", maxWidth: SHEET_BODY_MAX_WIDTH, alignSelf: "center" },
   block: { alignItems: "center" },
   center: { textAlign: "center" },
   titleGap: { marginTop: theme.spacing.md },
   body: { marginTop: theme.spacing.sm, maxWidth: 330, color: theme.colors.textMuted },
   keypadInline: { marginTop: theme.spacing.lg },
-  bottom: { paddingHorizontal: ROW_INSET },
-  bottomShort: { paddingTop: theme.spacing.sm },
+  /** Shrinks before the block does. */
+  keypad: { flexShrink: 1000, minHeight: KEYPAD_MIN_HEIGHT, paddingHorizontal: ROW_INSET },
   /** The keypad ends 16pt above the button. */
-  actionGap: { marginTop: theme.spacing.md },
+  action: { paddingTop: theme.spacing.md, paddingHorizontal: ROW_INSET },
+  actionShort: { paddingTop: theme.spacing.sm },
 });
 
 interface DotsBlockProps {
@@ -143,6 +144,7 @@ interface DotsBlockProps {
 
 /** A code page's dots (28pt under the explanation), the message line 18pt under them, then its link. */
 export function CodeDotsBlock({ count, tone, cursor, shakeKey, countLabel, status, link }: DotsBlockProps) {
+  const { compact } = useCodeLayout();
   return (
     <>
       <CodeDots
@@ -151,9 +153,9 @@ export function CodeDotsBlock({ count, tone, cursor, shakeKey, countLabel, statu
         cursor={cursor}
         shakeKey={shakeKey}
         accessibilityLabel={countLabel}
-        style={blockStyles.dots}
+        style={compact ? blockStyles.dotsCompact : blockStyles.dots}
       />
-      <CodeStatusLine status={status} style={blockStyles.status} />
+      <CodeStatusLine status={status} style={compact ? blockStyles.statusCompact : blockStyles.status} />
       {link ? <View style={blockStyles.link}>{link}</View> : null}
     </>
   );
@@ -161,6 +163,8 @@ export function CodeDotsBlock({ count, tone, cursor, shakeKey, countLabel, statu
 
 const blockStyles = StyleSheet.create({
   dots: { marginTop: 28 },
+  dotsCompact: { marginTop: 18 },
   status: { marginTop: 18 },
+  statusCompact: { marginTop: 10 },
   link: { marginTop: theme.spacing.xs },
 });

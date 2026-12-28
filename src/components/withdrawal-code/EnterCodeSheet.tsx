@@ -17,7 +17,7 @@ import { ThemedText } from "@/components/ui/ThemedText";
 import { FlowButton } from "@/components/wallet/MoneyFlow";
 import { PressScale } from "@/components/wallet/PressScale";
 import { CodeDots } from "@/components/withdrawal-code/CodeDots";
-import { CodeKeypad } from "@/components/withdrawal-code/CodeKeypad";
+import { CodeKeypad, KEYPAD_MIN_HEIGHT, keypadHeight } from "@/components/withdrawal-code/CodeKeypad";
 import { CodeDisc, CodeLink, CodeStatusLine, type CodeStatus } from "@/components/withdrawal-code/CodeParts";
 import { useCodeLayout } from "@/components/withdrawal-code/useCodeLayout";
 import { useCodeDraft, useNow, useSingleFlight } from "@/components/withdrawal-code/useCodeEntry";
@@ -47,9 +47,8 @@ interface Props {
   onSubmit: (code: string) => Promise<CodeFailure | null>;
   /** The withdrawal is in flight. */
   submitting: boolean;
-  /** "Forgot code?": the host sends the SMS and opens the forgot-code pages; resolves with a message when it could not. */
-  onForgot: () => Promise<string | null>;
-  forgotBusy: boolean;
+  /** "Forgot code?": the host opens the page that asks staff for a new code. */
+  onForgot: () => void;
 }
 
 /** The grabber strip: 8pt above a 36×4 grabber. */
@@ -58,6 +57,11 @@ const HEADER_HEIGHT = 12;
 const CLOSE_DISC = 36;
 /** Before the first measurement — about the board's own sheet without the keypad. */
 const ESTIMATED_BLOCK = 290;
+/** The button's 52pt, before it is measured. */
+const SUBMIT_HEIGHT = 52;
+/** Above the keypad, and between it and the button. */
+const KEYPAD_GAP = 10;
+const SUBMIT_GAP = 14;
 /** Screen-reader focus moves to the title once the sheet has slid in. */
 const FOCUS_DELAY_MS = 350;
 
@@ -71,8 +75,9 @@ const FOCUS_DELAY_MS = 350;
  * minutes count down, while "Forgot code?" still works.
  *
  * The sheet is as tall as its content (measured) and never taller than the
- * BottomSheet allows; past that, the part above the keypad scrolls, and each
- * key or message scrolls the dots and the message line into view. It is
+ * BottomSheet allows. Past that the keys give way first, down to 44pt; then
+ * the part above the keypad scrolls, and each key or message scrolls the dots
+ * and the message line into view. It is
  * rendered inside the withdraw flow's own sheet, so iOS presents it from
  * that one. The host remounts it (a new `key`) on every open, so nothing
  * typed survives a close.
@@ -86,7 +91,6 @@ export function EnterCodeSheet({
   onSubmit,
   submitting,
   onForgot,
-  forgotBusy,
 }: Props) {
   const { t } = useLanguage();
   const w = t.withdrawalCode;
@@ -108,8 +112,11 @@ export function EnterCodeSheet({
   // Measured, so the sheet hugs its content at every text size and language.
   const [blockHeight, setBlockHeight] = useState(ESTIMATED_BLOCK);
   const measured = useRef(false);
-  const [pinnedHeight, setPinnedHeight] = useState(4 * keyHeight + 3 * 10 + 10 + 14 + 52);
+  const [submitHeight, setSubmitHeight] = useState(SUBMIT_HEIGHT);
   const sheetBottomPadding = Math.max(insets.bottom, theme.spacing.md);
+  // The keypad counts at its full height, not as measured: a squeezed one
+  // would keep the sheet too short for it to grow back.
+  const pinnedHeight = KEYPAD_GAP + keypadHeight(keyHeight) + SUBMIT_GAP + submitHeight;
   const snapHeight = Math.min(
     HEADER_HEIGHT + blockHeight + pinnedHeight + sheetBottomPadding,
     windowHeight * 0.92,
@@ -152,23 +159,19 @@ export function EnterCodeSheet({
     if (locked) scrollRef.current?.scrollToEnd({ animated: false });
   };
 
-  // While the withdrawal or the "Forgot code?" SMS is on its way, the sheet
-  // stays put: its answer has to land somewhere the user can see.
-  const busy = submitting || forgotBusy;
-
   const handleClose = () => {
     // Closing mid-request would hide the only answer this withdrawal gets.
-    if (busy) return;
+    if (submitting) return;
     onClose();
   };
 
   const type = (digit: string) => {
-    if (draft.full || locked || busy) return;
+    if (draft.full || locked || submitting) return;
     draft.accept(draft.value + digit);
   };
 
   const submit = async () => {
-    if (!draft.full || locked || busy) return;
+    if (!draft.full || locked || submitting) return;
     const failure = await onSubmit(draft.value);
     if (!failure) {
       draft.reset();
@@ -185,12 +188,6 @@ export function EnterCodeSheet({
     }
   };
 
-  const forgot = async () => {
-    if (busy) return;
-    const problem = await onForgot();
-    if (problem) draft.report(problem);
-  };
-
   const status: CodeStatus =
     locked && lockedUntil !== null
       ? { tone: "error", text: lockedMessage(t, lockedUntil, now) }
@@ -205,7 +202,7 @@ export function EnterCodeSheet({
       visible={visible}
       onClose={handleClose}
       snapHeight={snapHeight}
-      dismissible={!busy}
+      dismissible={!submitting}
       closeLabel={t.common.close}
       header={
         <View style={styles.header}>
@@ -247,27 +244,23 @@ export function EnterCodeSheet({
               style={styles.dots}
             />
             <CodeStatusLine status={status} style={styles.status} />
-            <CodeLink
-              title={w.forgot}
-              onPress={() => {
-                void once(forgot);
-              }}
-              busy={forgotBusy}
-              disabled={submitting}
-              style={styles.forgot}
-            />
+            <CodeLink title={w.forgot} onPress={onForgot} disabled={submitting} style={styles.forgot} />
           </View>
         </ScrollView>
 
-        <View onLayout={(event) => setPinnedHeight(Math.ceil(event.nativeEvent.layout.height))}>
+        <View style={styles.keypad}>
           <CodeKeypad
             keyHeight={keyHeight}
             onDigit={type}
             onDelete={draft.erase}
-            digitsDisabled={draft.full || locked || busy}
-            deleteDisabled={!draft.value || locked || busy}
-            style={styles.keypad}
+            digitsDisabled={draft.full || locked || submitting}
+            deleteDisabled={!draft.value || locked || submitting}
           />
+        </View>
+        <View
+          onLayout={(event) => setSubmitHeight(Math.ceil(event.nativeEvent.layout.height))}
+          style={styles.submit}
+        >
           <FlowButton
             title={t.wallet.withdrawSubmit}
             onPress={() => {
@@ -275,7 +268,6 @@ export function EnterCodeSheet({
             }}
             loading={submitting}
             disabled={!draft.full || locked}
-            style={styles.submit}
           />
         </View>
 
@@ -283,11 +275,11 @@ export function EnterCodeSheet({
             routes its taps (a view outside its parent's bounds gets none). */}
         <PressScale
           onPress={handleClose}
-          disabled={busy}
+          disabled={submitting}
           accessibilityRole="button"
           accessibilityLabel={t.common.close}
-          accessibilityState={{ disabled: busy }}
-          style={[styles.closeTarget, busy && styles.closeBusy]}
+          accessibilityState={{ disabled: submitting }}
+          style={[styles.closeTarget, submitting && styles.closeBusy]}
         >
           <View style={styles.closeDisc}>
             <Ionicons name="close" size={18} color={theme.colors.text} />
@@ -302,7 +294,8 @@ const styles = StyleSheet.create({
   header: { height: HEADER_HEIGHT, paddingTop: theme.spacing.sm },
   grabber: { alignSelf: "center", width: 36, height: 4, borderRadius: 2, backgroundColor: theme.colors.grabber },
   root: { flex: 1 },
-  scroll: { flex: 1 },
+  /** As tall as its block: `flex: 1` would never ask the keypad for room. */
+  scroll: { flexGrow: 1, flexShrink: 1 },
   /** EnterCode: the disc 16pt under the grabber. */
   block: { alignItems: "center", paddingTop: theme.spacing.md },
   titleBox: { alignSelf: "stretch" },
@@ -314,8 +307,9 @@ const styles = StyleSheet.create({
   dots: { marginTop: 22 },
   status: { marginTop: 14 },
   forgot: { marginTop: 2 },
-  keypad: { marginTop: 10 },
-  submit: { marginTop: 14 },
+  /** Shrinks before the block does. */
+  keypad: { marginTop: KEYPAD_GAP, flexShrink: 1000, minHeight: KEYPAD_MIN_HEIGHT },
+  submit: { marginTop: SUBMIT_GAP },
   closeTarget: {
     position: "absolute",
     top: 0,

@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { BusyDots } from "@/components/ui/BusyDots";
-import { SheetSuccess } from "@/components/wallet/SheetForm";
 import { InlineError } from "@/components/wallet/InlineError";
-import { FlowActionBar, FlowButton, FlowHeader } from "@/components/wallet/MoneyFlow";
+import { FlowHeader } from "@/components/wallet/MoneyFlow";
 import { ChangeCodeFlow } from "@/components/withdrawal-code/ChangeCodeFlow";
+import { CodeDonePane } from "@/components/withdrawal-code/CodeParts";
 import { CreateCodeFlow } from "@/components/withdrawal-code/CreateCodeFlow";
-import { ForgotCodeFlow } from "@/components/withdrawal-code/ForgotCodeFlow";
-import { useResetSms } from "@/components/withdrawal-code/useCodeEntry";
+import { ForgotCodePage } from "@/components/withdrawal-code/ForgotCodePage";
 import { announcePolite, lockEnd } from "@/components/withdrawal-code/codeRules";
 import { plainErrorMessage } from "@/components/withdrawal-code/codeErrors";
 import { WITHDRAWAL_CODE_STATUS_KEY, useFetchWithdrawalCodeStatus } from "@/hooks/useWithdrawalCode";
-import { useAuth } from "@/hooks/useAuth";
 import { ROW_INSET, SHEET_BODY_MAX_WIDTH } from "@/hooks/useWalletLayout";
 import { useLanguage } from "@/localization/LanguageProvider";
 import { theme } from "@/theme";
@@ -44,8 +42,8 @@ const lockOf = (status: WithdrawalCodeStatus | undefined) =>
  * same full-height pages the withdraw flow uses, from a fresh status read on
  * every open — "Create code" (new + confirm, then saved) when the account
  * has none, otherwise "Change code" (current → new → confirm → "Code
- * changed"), with "Forgot code?" on the current-code page (SMS → new →
- * confirm → "New withdrawal code saved"). No withdrawal happens here.
+ * changed"), with "Forgot code?" on the current-code page to ask staff for a
+ * new one. No withdrawal happens here.
  *
  * Every page lives only while the sheet is open: closing drops them after
  * the close animation, and with them every digit typed.
@@ -53,10 +51,8 @@ const lockOf = (status: WithdrawalCodeStatus | undefined) =>
 export function WithdrawalCodeSheet({ visible, onClose }: Props) {
   const { t } = useLanguage();
   const w = t.withdrawalCode;
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const fetchStatus = useFetchWithdrawalCodeStatus();
-  const sms = useResetSms();
   const [mode, setMode] = useState<Mode>({ kind: "loading" });
   const backRef = useRef<(() => void) | null>(null);
   /** Bumped by every load and every close, so a late answer never lands on a newer state. */
@@ -82,8 +78,6 @@ export function WithdrawalCodeSheet({ visible, onClose }: Props) {
 
   const close = () => {
     const id = ++loadId.current;
-    // A verified "Forgot code?" SMS and its reset token go with the sheet.
-    sms.forget();
     onClose();
     // After the sheet's close animation, so the page does not visibly empty
     // first — unless it was opened again meanwhile (a new load bumped the id).
@@ -103,16 +97,8 @@ export function WithdrawalCodeSheet({ visible, onClose }: Props) {
     announcePolite(title);
   };
 
-  const openForgot = async (): Promise<string | null> => {
-    const problem = await sms.send({ reuseRecent: true });
-    if (problem) return problem;
-    setMode({ kind: "forgot" });
-    announcePolite(`${t.wallet.stepOf.replace("{n}", "1").replace("{total}", "3")}, ${w.smsTitle}`);
-    return null;
-  };
-
   /**
-   * Back from the forgot pages: the change pages, with whatever lock the
+   * Back from the forgot page: the change pages, with whatever lock the
    * server last reported (a LOCKED answer writes it into the cached status).
    */
   const backToChange = () => {
@@ -171,8 +157,7 @@ export function WithdrawalCodeSheet({ visible, onClose }: Props) {
         <ChangeCodeFlow
           initialLockedUntil={mode.lockedUntil}
           onLeave={close}
-          onForgot={openForgot}
-          forgotBusy={sms.sending}
+          onForgot={() => setMode({ kind: "forgot" })}
           onChanged={() => finish(w.changedTitle, w.changedBody)}
           onNotSet={() => setMode({ kind: "create" })}
           backRef={backRef}
@@ -181,34 +166,19 @@ export function WithdrawalCodeSheet({ visible, onClose }: Props) {
       break;
     case "forgot":
       body = (
-        <ForgotCodeFlow
-          phone={user?.phone}
-          sms={sms}
-          finishLabel={w.saveCode}
-          finishVariant="play"
-          onLeave={backToChange}
-          onReset={async () => {
-            finish(w.resetTitle, w.resetBody);
-            return null;
-          }}
+        <ForgotCodePage
+          onBack={backToChange}
+          onDone={close}
+          onNotSet={() => setMode({ kind: "create" })}
           backRef={backRef}
         />
       );
       break;
     case "done":
-      /* ChangeCode "saved": the green tick 104pt down (56 of header row +
-         48), what changed, and Done pinned at the bottom. */
       body = (
         <View style={styles.fill}>
           <FlowHeader onClose={close} closeLabel={t.common.close} />
-          <ScrollView contentContainerStyle={styles.donePane} showsVerticalScrollIndicator={false}>
-            <View style={[styles.narrow, styles.inset]}>
-              <SheetSuccess title={mode.title} body={mode.body} haloSize={96} />
-            </View>
-          </ScrollView>
-          <FlowActionBar contentStyle={styles.narrow}>
-            <FlowButton title={w.done} variant="play" onPress={close} />
-          </FlowActionBar>
+          <CodeDonePane title={mode.title} body={mode.body} onDone={close} />
         </View>
       );
       break;
@@ -231,7 +201,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   narrow: { width: "100%", maxWidth: SHEET_BODY_MAX_WIDTH, alignSelf: "center" },
-  inset: { paddingHorizontal: ROW_INSET },
   errorBox: { paddingTop: theme.spacing.lg, paddingHorizontal: ROW_INSET },
-  donePane: { paddingTop: theme.spacing.xxl, paddingBottom: theme.spacing.lg },
 });

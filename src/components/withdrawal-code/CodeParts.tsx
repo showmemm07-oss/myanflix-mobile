@@ -1,13 +1,16 @@
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { ThemedText } from "@/components/ui/ThemedText";
-import { BusyDots } from "@/components/ui/BusyDots";
+import { FlowActionBar, FlowButton } from "@/components/wallet/MoneyFlow";
 import { PressScale } from "@/components/wallet/PressScale";
+import { SheetSuccess } from "@/components/wallet/SheetForm";
 import { CodeGlyph, type CodeGlyphName } from "@/components/withdrawal-code/CodeGlyph";
+import { ROW_INSET, SHEET_BODY_MAX_WIDTH } from "@/hooks/useWalletLayout";
+import { useLanguage } from "@/localization/LanguageProvider";
 import { theme, withAlpha } from "@/theme";
 
 /**
  * The small pieces every withdrawal-code screen shares, drawn to the boards
- * (CreateCode, ConfirmCode, EnterCode, ForgotCode, ChangeCode .dc.html).
+ * (CreateCode, ConfirmCode, EnterCode, ChangeCode .dc.html).
  */
 
 export type CodeStatus =
@@ -51,41 +54,28 @@ interface LinkProps {
   title: string;
   onPress: () => void;
   glyph?: CodeGlyphName;
-  /** Grey and inert — the resend countdown. */
-  muted?: boolean;
   disabled?: boolean;
-  /** Working on it: three dots in place of the words, which a screen reader still hears. */
-  busy?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * The boards' quiet actions under the dots — "Forgot code?", "Start over",
- * "Send a new code" — crimson-link words in 15/22 ExtraBold, 44pt tall with
- * 12pt either side; the countdown is the same row in grey, inert.
+ * The boards' quiet actions under the dots — "Forgot code?", "Start over" —
+ * crimson-link words in 15/22 ExtraBold, 44pt tall with 12pt either side.
  */
-export function CodeLink({ title, onPress, glyph, muted, disabled, busy, style }: LinkProps) {
-  const inert = muted || disabled || busy;
-  const ink = muted ? theme.colors.textFaint : theme.colors.link;
+export function CodeLink({ title, onPress, glyph, disabled, style }: LinkProps) {
   return (
     <PressScale
       onPress={onPress}
-      disabled={inert}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityState={{ disabled: !!inert, busy: !!busy }}
-      style={[styles.link, disabled && !muted && styles.linkDisabled, style]}
+      accessibilityState={{ disabled: !!disabled }}
+      style={[styles.link, disabled && styles.linkDisabled, style]}
     >
-      {busy ? (
-        <BusyDots color={ink} size={7} />
-      ) : (
-        <>
-          {glyph ? <CodeGlyph name={glyph} size={18} color={ink} /> : null}
-          <ThemedText weight={muted ? "bold" : "extrabold"} tabular style={[styles.linkText, { color: ink }]}>
-            {title}
-          </ThemedText>
-        </>
-      )}
+      {glyph ? <CodeGlyph name={glyph} size={18} color={theme.colors.link} /> : null}
+      <ThemedText weight="extrabold" style={styles.linkText}>
+        {title}
+      </ThemedText>
     </PressScale>
   );
 }
@@ -105,7 +95,30 @@ export function CodeDisc({ glyph, size, danger }: { glyph: CodeGlyphName; size: 
   );
 }
 
+/**
+ * What a finished page shows under its header (ChangeCode "saved"): the green
+ * tick 48pt down, what happened, and Done pinned at the bottom.
+ */
+export function CodeDonePane({ title, body, onDone }: { title: string; body: string; onDone: () => void }) {
+  const { t } = useLanguage();
+  return (
+    <>
+      <ScrollView contentContainerStyle={styles.donePane} showsVerticalScrollIndicator={false}>
+        <View style={[styles.narrow, styles.inset]}>
+          <SheetSuccess title={title} body={body} haloSize={96} />
+        </View>
+      </ScrollView>
+      <FlowActionBar contentStyle={styles.narrow}>
+        <FlowButton title={t.withdrawalCode.done} variant="play" onPress={onDone} />
+      </FlowActionBar>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  narrow: { width: "100%", maxWidth: SHEET_BODY_MAX_WIDTH, alignSelf: "center" },
+  inset: { paddingHorizontal: ROW_INSET },
+  donePane: { paddingTop: theme.spacing.xxl, paddingBottom: theme.spacing.lg },
   statusBox: { minHeight: 20, alignSelf: "stretch", alignItems: "center" },
   statusRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: theme.spacing.sm, maxWidth: "100%" },
   statusText: { flexShrink: 1, textAlign: "center", color: theme.colors.textFaint },
@@ -121,6 +134,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   linkDisabled: { opacity: 0.45 },
-  linkText: { flexShrink: 1, fontSize: 15, lineHeight: 22, textAlign: "center" },
+  linkText: { flexShrink: 1, fontSize: 15, lineHeight: 22, textAlign: "center", color: theme.colors.link },
   disc: { alignItems: "center", justifyContent: "center" },
 });

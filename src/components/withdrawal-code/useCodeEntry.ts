@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/localization/LanguageProvider";
-import { useRequestWithdrawalCodeReset } from "@/hooks/useWithdrawalCode";
 import type { CodeStatus } from "@/components/withdrawal-code/CodeParts";
 import {
   CODE_LENGTH,
@@ -8,13 +7,7 @@ import {
   digitsEnteredLabel,
   isTooEasyCode,
 } from "@/components/withdrawal-code/codeRules";
-import {
-  failureText,
-  isResendWait,
-  plainErrorMessage,
-  readCodeFailure,
-  type CodeFailure,
-} from "@/components/withdrawal-code/codeErrors";
+import { failureText, type CodeFailure } from "@/components/withdrawal-code/codeErrors";
 
 /**
  * The state behind the withdrawal-code screens. Codes live here, in the
@@ -77,10 +70,10 @@ export function useCodeDraft() {
 }
 
 /**
- * "Create a new code" then "Enter it again" — shared by the first code, the
- * forgot-code reset and the Profile change. Too-easy codes (and, when
- * changing, the old code) are refused on the 6th digit; a different second
- * entry is refused and holds the row until "Start over".
+ * "Create a new code" then "Enter it again" — shared by the first code and
+ * the Profile change. Too-easy codes (and, when changing, the old code) are
+ * refused on the 6th digit; a different second entry is refused and holds the
+ * row until "Start over".
  */
 export function useNewCodeSteps({ oldCode }: { oldCode?: string } = {}) {
   const { t } = useLanguage();
@@ -165,7 +158,7 @@ export function useNewCodeSteps({ oldCode }: { oldCode?: string } = {}) {
 /**
  * Runs one request-starting handler at a time. A second tap that lands
  * before the next render still reads the busy STATE as false; this ref does
- * not, so a fast double tap is one request — one withdrawal, one SMS.
+ * not, so a fast double tap is one request — one withdrawal, never two.
  */
 export function useSingleFlight() {
   const running = useRef(false);
@@ -191,103 +184,3 @@ export function useNow(intervalMs: number | null): number {
   }, [intervalMs]);
   return now;
 }
-
-/** The server's resend wait, used when an answer does not say. */
-const RESEND_SECONDS = 60;
-
-/** The SMS code reset/verify accepted, and the single-use token it bought. */
-interface VerifiedSms {
-  otp: string;
-  token: string;
-  /** When the token runs out on this phone's clock (ms). */
-  until: number;
-}
-
-/**
- * "Forgot code?"'s SMS (POST …/reset/request — "MyanFlix: 482 913"), and the
- * 60-second wait before another can be sent. Owned by the sheet that hosts
- * the forgot-code pages, so going back from them and returning within the
- * minute reuses the code already on its way instead of asking for one the
- * server would refuse.
- *
- * It also keeps the reset token a verified SMS code bought (reset/verify
- * spends the code): leaving the pages after Verify and coming back within
- * that minute offers the same, already spent code, and typing it again must
- * reuse the token rather than be refused as "wrong or expired". The host
- * calls `forget()` when it closes; a new SMS, a saved code, or the token's
- * own 10 minutes end it too.
- */
-export function useResetSms() {
-  const { t } = useLanguage();
-  const request = useRequestWithdrawalCodeReset();
-  const inFlight = useRef<Promise<string | null> | null>(null);
-  const verified = useRef<VerifiedSms | null>(null);
-  const [resend, setResend] = useState<{ at: number; seconds: number } | null>(null);
-  const now = useNow(resend !== null ? 1000 : null);
-  // Capped at the wait itself: the render right after a send still holds the
-  // clock's previous tick, which may be long ago.
-  const cooldown =
-    resend === null ? 0 : Math.min(resend.seconds, Math.max(0, Math.ceil((resend.at - now) / 1000)));
-  const resendAt = resend?.at ?? null;
-  const startWait = (seconds: number) => setResend({ at: Date.now() + seconds * 1000, seconds });
-
-  // Stop the clock once the wait is over.
-  useEffect(() => {
-    if (resendAt !== null && cooldown === 0) setResend(null);
-  }, [resendAt, cooldown]);
-
-  /**
-   * Sends a code. Resolves null once one is on its way, else the message to
-   * show. `reuseRecent` (opening the pages): a code sent in the last minute
-   * is still good, so none is requested — and the server's own "wait" answer
-   * means the same thing. A tapped "Send a new code" is never reused.
-   */
-  const send = ({ reuseRecent }: { reuseRecent: boolean }): Promise<string | null> => {
-    if (reuseRecent && cooldown > 0) return Promise.resolve(null);
-    // A second tap while one is on its way shares its answer — one SMS, never two.
-    inFlight.current ??= (async () => {
-      try {
-        const sent = await request.mutateAsync();
-        // A new code is on its way; the old one and anything bought with it are done.
-        verified.current = null;
-        startWait(sent.resendAfterSeconds || RESEND_SECONDS);
-        return null;
-      } catch (err) {
-        if (isResendWait(err)) {
-          startWait(RESEND_SECONDS);
-          return reuseRecent ? null : t.auth.otp.waitForCode;
-        }
-        const failure = readCodeFailure(err);
-        return failure ? failureText(failure, t) : plainErrorMessage(err, t, t.withdrawalCode.smsError);
-      } finally {
-        inFlight.current = null;
-      }
-    })();
-    return inFlight.current;
-  };
-
-  return {
-    cooldown,
-    sending: request.isPending,
-    send,
-    /** reset/verify accepted `otp` and returned `token`, good for `expiresInSeconds`. */
-    remember(otp: string, token: string, expiresInSeconds: number) {
-      verified.current = { otp, token, until: Date.now() + expiresInSeconds * 1000 };
-    },
-    /** The token bought with exactly this SMS code, while it is still good; else null. */
-    tokenFor(otp: string): string | null {
-      const known = verified.current;
-      if (!known || known.otp !== otp) return null;
-      if (known.until <= Date.now()) {
-        verified.current = null;
-        return null;
-      }
-      return known.token;
-    },
-    forget() {
-      verified.current = null;
-    },
-  };
-}
-
-export type ResetSms = ReturnType<typeof useResetSms>;
