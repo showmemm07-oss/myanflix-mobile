@@ -14,6 +14,8 @@
  *   never resolves, so a build that slipped through could never connect.
  * - An address is plain http://. Release builds block unencrypted traffic on
  *   Android and iOS, so every request would fail on a real phone.
+ * - The Google client ID is missing, which would ship a dead "Continue with
+ *   Google" button.
  */
 const RELEASE_URL_VARIABLES = ["EXPO_PUBLIC_API_BASE_URL", "EXPO_PUBLIC_WEBSITE_URL"];
 
@@ -38,6 +40,9 @@ function releaseUrlProblem(name) {
 module.exports = ({ config }) => {
   if (process.env.MYANFLIX_RELEASE_BUILD === "1") {
     const problems = RELEASE_URL_VARIABLES.map(releaseUrlProblem).filter(Boolean);
+    if (!/^\d+-\w+\.apps\.googleusercontent\.com$/.test(process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ?? "")) {
+      problems.push("EXPO_PUBLIC_GOOGLE_CLIENT_ID is not the web client ID from Google Cloud Console.");
+    }
     if (problems.length > 0) {
       throw new Error(`MyanFlix release build stopped:\n- ${problems.join("\n- ")}`);
     }

@@ -1,5 +1,6 @@
 import { authApi, type AuthTokens } from "@/api/auth.api";
 import { usersApi } from "@/api/users.api";
+import { forgetGoogleAccount } from "@/services/google-login";
 import { tokenStore } from "@/services/token-store";
 import { profileService } from "@/services/profile.service";
 import type { AppUser, OtpPurpose } from "@/types/user";
@@ -28,6 +29,10 @@ export const authService = {
     return acceptSession(await authApi.verifyOtp(phone, code, password, stepToken));
   },
 
+  async loginWithGoogle(credential: string): Promise<AppUser> {
+    return acceptSession(await authApi.loginWithGoogle(credential));
+  },
+
   async confirmSwitch(switchToken: string): Promise<AppUser> {
     return acceptSession(await authApi.confirmSwitch(switchToken));
   },
@@ -47,10 +52,12 @@ export const authService = {
    */
   async deleteAccount(): Promise<void> {
     await usersApi.deleteMe();
+    forgetGoogleAccount();
     await tokenStore.clear().catch(() => {});
   },
 
   async logout(): Promise<void> {
+    forgetGoogleAccount();
     const refreshToken = await tokenStore.getRefreshToken();
     await tokenStore.clear();
     if (refreshToken) {

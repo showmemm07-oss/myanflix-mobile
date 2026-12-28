@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = "com.myanflix.googlelogin"
+version = "1.0.0"
+
+android {
+  namespace "com.myanflix.googlelogin"
+}
+
+dependencies {
+  def credentials = "1.6.0"
+  implementation "androidx.credentials:credentials:${credentials}"
+  // Google's half of it: without this, only Android 14 and newer would find Google.
+  implementation "androidx.credentials:credentials-play-services-auth:${credentials}"
+  // Not 1.2.1: it was made with Kotlin 2.4, which Expo 58's compiler (2.2) cannot read.
+  implementation "com.google.android.libraries.identity.googleid:googleid:1.2.0"
+  // Tells whether this phone has Google at all.
+  implementation "com.google.android.gms:play-services-basement:18.5.0"
+}

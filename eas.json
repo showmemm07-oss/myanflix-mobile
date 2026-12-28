@@ -25,7 +25,8 @@
       "env": {
         "MYANFLIX_RELEASE_BUILD": "1",
         "EXPO_PUBLIC_API_BASE_URL": "https://api.REPLACE-WITH-MYANFLIX-DOMAIN.invalid/api",
-        "EXPO_PUBLIC_WEBSITE_URL": "https://REPLACE-WITH-MYANFLIX-DOMAIN.invalid"
+        "EXPO_PUBLIC_WEBSITE_URL": "https://REPLACE-WITH-MYANFLIX-DOMAIN.invalid",
+        "EXPO_PUBLIC_GOOGLE_CLIENT_ID": "REPLACE-WITH-GOOGLE-WEB-CLIENT-ID"
       }
     },
     "production": {
@@ -33,7 +34,8 @@
       "env": {
         "MYANFLIX_RELEASE_BUILD": "1",
         "EXPO_PUBLIC_API_BASE_URL": "https://api.REPLACE-WITH-MYANFLIX-DOMAIN.invalid/api",
-        "EXPO_PUBLIC_WEBSITE_URL": "https://REPLACE-WITH-MYANFLIX-DOMAIN.invalid"
+        "EXPO_PUBLIC_WEBSITE_URL": "https://REPLACE-WITH-MYANFLIX-DOMAIN.invalid",
+        "EXPO_PUBLIC_GOOGLE_CLIENT_ID": "REPLACE-WITH-GOOGLE-WEB-CLIENT-ID"
       }
     }
   },

@@ -4,6 +4,7 @@ import { pendingSessionSwitch, type SessionSwitch } from "@/api/auth.api";
 import { SessionSwitchDialog } from "@/components/auth/SessionSwitchDialog";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/hooks/useAuth";
+import { GoogleLoginError, pickGoogleAccount } from "@/services/google-login";
 import { useLanguage } from "@/localization/LanguageProvider";
 import type { TranslationShape } from "@/localization/translations";
 import { ApiError, errorMessage, isSmsUnavailable } from "@/utils/errors";
@@ -35,8 +36,11 @@ type Step = "phone" | "password" | "method" | "otp";
 
 const STEP_ORDER: readonly Step[] = ["phone", "password", "method", "otp"];
 
-/** Which field an error is about — it takes the danger ring. Null: the method rows, or nothing in particular. */
-type ErrorField = "phone" | "password" | "confirm" | "code" | null;
+/**
+ * What an error is about: a field, which takes the danger ring, or the Google
+ * button, which shows it underneath. Null: the method rows, or nothing in particular.
+ */
+type ErrorField = "phone" | "password" | "confirm" | "code" | "google" | null;
 
 interface PhoneAuthFlowProps {
   /** Gets the number being signed in with, so the reset screen can pre-fill it. */
@@ -77,6 +81,19 @@ function describeSendCodeError(err: unknown, t: TranslationShape, fallback: stri
   return errorMessage(err, fallback);
 }
 
+/** Why "Continue with Google" did not finish, in the user's language. */
+function describeGoogleError(err: unknown, t: TranslationShape): string {
+  const { googleFailed, googleNoAccount, googleUnavailable } = t.auth.login;
+  if (err instanceof GoogleLoginError) {
+    return { failed: googleFailed, noAccount: googleNoAccount, unavailable: googleUnavailable }[err.problem];
+  }
+  if (err instanceof ApiError && err.status === 0) return t.common.networkError;
+  if (err instanceof ApiError && err.status === 429) return t.auth.forgotPassword.rateLimited;
+  // 503: the server itself has no Google keys.
+  if (err instanceof ApiError && err.status === 503) return googleUnavailable;
+  return errorMessage(err, googleFailed);
+}
+
 /**
  * The one and only sign-in surface, mirroring userwebsite's PhoneAuthForm:
  * login and signup share this same three-step flow, branching only at the
@@ -87,9 +104,12 @@ function describeSendCodeError(err: unknown, t: TranslationShape, fallback: stri
  */
 export function PhoneAuthFlow({ onForgotPassword, initialPhone }: PhoneAuthFlowProps) {
   const { top } = useSafeAreaInsets();
-  const { checkPhoneExists, verifyPassword, requestOtp, verifyOtp, confirmSwitch, cancelSwitch } = useAuth();
+  const { checkPhoneExists, verifyPassword, requestOtp, verifyOtp, loginWithGoogle, confirmSwitch, cancelSwitch } =
+    useAuth();
   const [pendingSwitch, setPendingSwitch] = useState<SessionSwitch | null>(null);
   const verifyingCode = useRef(false);
+  const googleInFlight = useRef(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const { t } = useLanguage();
 
   const [step, setStep] = useState<Step>("phone");
@@ -176,6 +196,26 @@ export function PhoneAuthFlow({ onForgotPassword, initialPhone }: PhoneAuthFlowP
       setError(errorMessage(err, t.auth.phone.genericError), "phone");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    if (googleInFlight.current || isSubmitting || pendingSwitch) return;
+    googleInFlight.current = true;
+    Keyboard.dismiss();
+    setError(null);
+    setGoogleBusy(true);
+    try {
+      const credential = await pickGoogleAccount();
+      // As with the code step, the navigator switches once the user is set.
+      if (credential) await loginWithGoogle(credential);
+    } catch (err) {
+      const pending = pendingSessionSwitch(err);
+      if (pending) setPendingSwitch(pending);
+      else setError(describeGoogleError(err, t), "google");
+    } finally {
+      googleInFlight.current = false;
+      setGoogleBusy(false);
     }
   };
 
@@ -391,19 +431,25 @@ export function PhoneAuthFlow({ onForgotPassword, initialPhone }: PhoneAuthFlowP
               numeric
               value={phone}
               onChangeText={setPhone}
-              editable={!isSubmitting}
+              editable={!isSubmitting && !googleBusy}
               invalid={errorField === "phone"}
               returnKeyType="go"
               onSubmitEditing={handleSubmitPhone}
             />
-            <AuthError message={error} style={styles.error} />
+            <AuthError message={errorField === "google" ? null : error} style={styles.error} />
             <AuthButton
               title={t.auth.phone.continueButton}
               onPress={handleSubmitPhone}
               loading={isSubmitting}
+              disabled={googleBusy}
               style={styles.commit}
             />
-            <GoogleLoginOption disabled={isSubmitting} />
+            <GoogleLoginOption
+              onPress={handleGoogle}
+              disabled={isSubmitting}
+              busy={googleBusy}
+              error={errorField === "google" ? error : null}
+            />
           </View>
         )}
 

@@ -133,6 +133,15 @@ export const authApi = {
   },
 
   /**
+   * "Continue with Google": the ID token from Google's window on the phone
+   * (services/google-login). Answers as verifyOtp does, the one-device question
+   * included; a Google account seen for the first time is created on the spot.
+   */
+  loginWithGoogle(credential: string) {
+    return apiClient.post<OtpVerifyResponse>("/auth/google", { credential }, { skipAuth: true });
+  },
+
+  /**
    * "Forgot password" (audit H-8), on the same OTP service as sign-in: the
    * code comes from `requestOtp` above with purpose "password_reset" (a
    * sign-in code is refused here). On success every session of the account is

@@ -330,12 +330,15 @@ export function ProfileOverviewScreen({ navigation }: Props) {
 
           <View style={styles.section}>
             <SettingsGroup title={t.profile.account}>
-              <SettingsRow
-                icon="lock-closed-outline"
-                label={t.profile.changePassword}
-                onPress={() => setChangingPassword(true)}
-                accessibilityLabel={t.profile.changePassword}
-              />
+              {/* No phone number means a Google account, which has no password to change. */}
+              {user?.phone ? (
+                <SettingsRow
+                  icon="lock-closed-outline"
+                  label={t.profile.changePassword}
+                  onPress={() => setChangingPassword(true)}
+                  accessibilityLabel={t.profile.changePassword}
+                />
+              ) : null}
               {/* The 6-digit code every withdrawal asks for (WithdrawalCode
                   Flow.dc.html, D0): the boards' shield-and-lock glyph. */}
               <SettingsRow

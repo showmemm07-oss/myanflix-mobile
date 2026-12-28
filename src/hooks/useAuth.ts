@@ -51,6 +51,14 @@ export function useAuth() {
     [setUser],
   );
 
+  /** Takes the token from `pickGoogleAccount` (services/google-login). */
+  const loginWithGoogle = useCallback(
+    async (credential: string) => {
+      setUser(await authService.loginWithGoogle(credential));
+    },
+    [setUser],
+  );
+
   const confirmSwitch = useCallback(
     async (switchToken: string) => {
       setUser(await authService.confirmSwitch(switchToken));
@@ -100,6 +108,7 @@ export function useAuth() {
     verifyPassword,
     requestOtp,
     verifyOtp,
+    loginWithGoogle,
     confirmSwitch,
     cancelSwitch: authService.cancelSwitch,
     resetPassword,

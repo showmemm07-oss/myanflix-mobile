@@ -113,7 +113,9 @@ export const en = {
       subtitle: "Sign in with your phone number.",
       or: "or",
       continueWithGoogle: "Continue with Google",
-      googleUnavailable: "Google sign-in is coming soon. You can sign in with your phone number.",
+      googleUnavailable: "Google sign-in isn't available here. Please use your phone number.",
+      googleFailed: "Google sign-in didn't go through. Please try again.",
+      googleNoAccount: "No Google account was found on this phone. Add one in the phone's settings, or use your phone number.",
     },
     signup: {
       /** Header from the password step on, once the number is known to be new. */
