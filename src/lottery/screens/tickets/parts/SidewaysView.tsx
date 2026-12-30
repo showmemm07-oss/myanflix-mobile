@@ -32,8 +32,8 @@ const STAGE_PAD = 16;
  * Nothing is cropped either way.
  *
  * A full-screen Modal (its own window, over the dock): the phone's back key
- * and the Close button close it; it fades in (200ms, 120ms under reduced
- * motion — no movement at all).
+ * and the Close button close it; it fades in (200ms; under reduced motion it
+ * is simply there).
  */
 export const SidewaysView = memo(function SidewaysView({
   visible,
@@ -78,7 +78,7 @@ export const SidewaysView = memo(function SidewaysView({
       supportedOrientations={["portrait", "portrait-upside-down", "landscape", "landscape-left", "landscape-right"]}
     >
       <Animated.View
-        entering={FadeIn.duration(reduceMotion ? 120 : 200)}
+        entering={reduceMotion ? undefined : FadeIn.duration(200)}
         style={styles.screen}
         accessibilityViewIsModal
       >

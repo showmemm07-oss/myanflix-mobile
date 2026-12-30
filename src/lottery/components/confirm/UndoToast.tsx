@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeInDown, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { LtIcon } from "@/lottery/components/LtIcon";
 import { LtText } from "@/lottery/components/LtText";
 import { DRAW_COPY } from "@/lottery/screens/draw/copy";
@@ -14,7 +14,7 @@ import { LT, LT_RADIUS, LT_SHADOW } from "@/lottery/theme/tokens";
  *
  * It is NOT live: the caller's polite line already said "… removed. Undo is
  * …". Give it a new `key` for each removal so the entrance plays again.
- * Reduced motion: it fades instead of sliding in.
+ * Reduced motion: it is simply there instead of sliding in.
  */
 export const UndoToast = memo(function UndoToast({
   text,
@@ -40,7 +40,7 @@ export const UndoToast = memo(function UndoToast({
   const reduceMotion = useReducedMotion();
   return (
     <Animated.View
-      entering={reduceMotion ? FadeIn.duration(120) : FadeInDown.duration(220)}
+      entering={reduceMotion ? undefined : FadeInDown.duration(220)}
       exiting={FadeOut.duration(reduceMotion ? 120 : 180)}
       style={[styles.toast, style]}
     >

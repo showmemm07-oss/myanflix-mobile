@@ -26,8 +26,10 @@ interface Props {
 }
 
 /**
- * Entrance motion for a section or list item. Honours the OS "reduce motion"
- * setting by dropping straight to a fade.
+ * Entrance motion for a section or list item. None at all when the OS asks
+ * for reduced motion: Reanimated then jumps to the end of an entrance, and on
+ * the first screen after an app start that sometimes never happened and left
+ * the content invisible (2026-12-30: title, buttons and text of a movie).
  */
 export function FadeInView({
   children,
@@ -40,8 +42,9 @@ export function FadeInView({
 }: Props) {
   const reduceMotion = useReducedMotion();
 
-  const entering =
-    reduceMotion || from === "none"
+  const entering = reduceMotion
+    ? undefined
+    : from === "none"
       ? FadeIn.duration(duration).delay(delay)
       : curve === "spring"
         ? from === "bottom"

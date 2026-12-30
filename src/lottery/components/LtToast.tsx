@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeInDown, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { LtIcon } from "@/lottery/components/LtIcon";
 import { LtText } from "@/lottery/components/LtText";
 import { LT, LT_RADIUS, LT_SHADOW } from "@/lottery/theme/tokens";
@@ -94,7 +94,7 @@ export function LtToastHost() {
       {toast ? (
         <Animated.View
           key={toast.id}
-          entering={reduceMotion ? FadeIn.duration(120) : FadeInDown.duration(220)}
+          entering={reduceMotion ? undefined : FadeInDown.duration(220)}
           exiting={FadeOut.duration(reduceMotion ? 120 : 180)}
           style={styles.toast}
           // Announced by `show`; the host itself stays out of the reading order so it is not read twice.

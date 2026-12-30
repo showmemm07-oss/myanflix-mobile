@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 // Deep import, not the "@expo/vector-icons" root: that barrel statically
 // require()s all 15 icon sets, bundling 19 TTFs (4 MB). Don't "tidy" it back.
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -232,10 +232,10 @@ export function RecentActivity({
           accessibilityLabel={t.wallet.recentTransactions}
         />
       </View>
-      {/* The board's `.rise`: each tab's list settles up into place (a plain fade under reduce motion). */}
+      {/* The board's `.rise`: each tab's list settles up into place (no entrance under reduce motion). */}
       <Animated.View
         key={segment}
-        entering={reduceMotion ? FadeIn.duration(150) : FadeInDown.duration(280)}
+        entering={reduceMotion ? undefined : FadeInDown.duration(280)}
         style={styles.list}
       >
         {content}

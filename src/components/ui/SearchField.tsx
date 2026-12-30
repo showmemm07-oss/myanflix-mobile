@@ -198,7 +198,7 @@ export function SearchField({
             never gated on `loading`, which is true at exactly the moment a
             user wants to abandon a search. */}
         {value.length > 0 ? (
-          <Animated.View entering={FadeIn.duration(140)} exiting={FadeOut.duration(120)}>
+          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(140)} exiting={FadeOut.duration(120)}>
             <PressableScale
               onPress={onClear}
               style={styles.clear}
